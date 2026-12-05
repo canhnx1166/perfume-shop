@@ -1,5 +1,6 @@
 package vn.shop.perfume.order;
 
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,6 +27,7 @@ public class CartCleanupJob {
 
     /** Mỗi ngày 3h sáng (giờ VN). */
     @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Ho_Chi_Minh")
+    @SchedulerLock(name = "cartCleanup", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
     void nightly() {
         int n = cleanup(days, 500);
         if (n > 0) log.info("Đã xóa {} giỏ hàng khách vãng lai quá {} ngày", n, days);

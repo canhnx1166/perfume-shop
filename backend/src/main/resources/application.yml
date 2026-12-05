@@ -49,6 +49,10 @@ app:
     free-threshold: 1000000
   orders:
     payment-timeout: PT30M
+    # Job hủy đơn chờ thanh toán online quá hạn: tắt cho tới khi bật cổng thanh toán
+    auto-cancel:
+      enabled: ${ORDER_AUTO_CANCEL:false}
+      interval: PT5M
 
 management:
   endpoints:
