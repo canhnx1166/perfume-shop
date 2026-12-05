@@ -42,15 +42,48 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler
         return body;
     }
 
+    /** Hết kết nối DB: client thử lại sau chừng này giây (pool thường giải phóng nhanh khi truy vấn dài kết thúc). */
+    static final int DB_BUSY_RETRY_AFTER_SECONDS = 5;
+
     @ExceptionHandler(ApiException.class)
-    ProblemDetail handleApi(ApiException ex) {
+    ResponseEntity<ProblemDetail> handleApi(ApiException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
         pd.setTitle(ex.title());
         if (ex instanceof OutOfStockException oos) {
             pd.setType(URI.create("urn:problem:out-of-stock"));
             pd.setProperty("sku", oos.sku());
         }
-        return pd;
+        var res = ResponseEntity.status(ex.status());
+        if (ex.retryAfterSeconds() != null) res.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()));
+        return res.body(pd);
+    }
+
+    /**
+     * Pool Hikari hết kết nối (quá connection-timeout): đây là quá tải tạm thời chứ không phải lỗi code, nên trả
+     * 503 + Retry-After thay vì 500, và log WARN một dòng (không in stack trace dài cho mỗi request đang xếp hàng).
+     */
+    @ExceptionHandler(org.springframework.transaction.CannotCreateTransactionException.class)
+    ResponseEntity<ProblemDetail> handleNoTransaction(org.springframework.transaction.CannotCreateTransactionException ex) {
+        if (isPoolExhausted(ex)) return dbBusy(ex);
+        log.error("Không mở được transaction", ex);
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống, vui lòng thử lại");
+        pd.setTitle("Lỗi hệ thống");
+        return ResponseEntity.internalServerError().body(pd);
+    }
+
+    static boolean isPoolExhausted(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof java.sql.SQLTransientConnectionException) return true;
+        }
+        return false;
+    }
+
+    private ResponseEntity<ProblemDetail> dbBusy(Throwable ex) {
+        Throwable root = ex;
+        while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+        log.warn("Hết kết nối DB, trả 503: {}", root.getMessage());
+        return handleApi(ApiException.unavailable("Hệ thống đang quá tải",
+                "Cơ sở dữ liệu đang bận, vui lòng thử lại sau ít giây", DB_BUSY_RETRY_AFTER_SECONDS));
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
@@ -72,13 +105,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler
 
     /** Lưới an toàn: lỗi PS* từ stored function chưa được service tự chuyển. */
     @ExceptionHandler(org.springframework.dao.DataAccessException.class)
-    ProblemDetail handleDataAccess(org.springframework.dao.DataAccessException ex) {
+    ResponseEntity<ProblemDetail> handleDataAccess(org.springframework.dao.DataAccessException ex) {
+        if (isPoolExhausted(ex)) return dbBusy(ex);
         RuntimeException t = DbErrors.translate(ex);
         if (t instanceof ApiException api) return handleApi(api);
         log.error("Lỗi truy cập dữ liệu", ex);
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống, vui lòng thử lại");
         pd.setTitle("Lỗi hệ thống");
-        return pd;
+        return ResponseEntity.internalServerError().body(pd);
     }
 
     @Override
