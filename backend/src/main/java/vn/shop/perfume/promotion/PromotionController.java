@@ -1,0 +1,55 @@
+package vn.shop.perfume.promotion;
+
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1")
+@Tag(name = "Promotion")
+class PromotionController {
+    private final PromotionQueries queries;
+    private final PromotionAdminService admin;
+
+    PromotionController(PromotionQueries queries, PromotionAdminService admin) { this.queries = queries; this.admin = admin; }
+
+    @GetMapping("/flash-sales/current")
+    ResponseEntity<PromotionQueries.FlashSaleView> current() {
+        return queries.current().map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @GetMapping("/flash-sales/upcoming")
+    List<PromotionQueries.FlashSaleView> upcoming() { return queries.upcoming(); }
+
+    @GetMapping("/coupons")
+    List<PromotionQueries.PublicCoupon> coupons() { return queries.activeCoupons(); }
+
+    // ----- admin -----
+    @GetMapping("/admin/coupons") @PreAuthorize("hasAnyRole('ADMIN','STAFF')") @SecurityRequirement(name = "bearer")
+    List<PromotionAdminService.CouponView> listCoupons() { return admin.listCoupons(); }
+
+    @PostMapping("/admin/coupons") @ResponseStatus(HttpStatus.CREATED) @PreAuthorize("hasRole('ADMIN')") @SecurityRequirement(name = "bearer")
+    void createCoupon(@Valid @RequestBody PromotionAdminService.CouponRequest r) { admin.createCoupon(r); }
+
+    @PutMapping("/admin/coupons/{id}") @PreAuthorize("hasRole('ADMIN')") @SecurityRequirement(name = "bearer")
+    void updateCoupon(@PathVariable long id, @Valid @RequestBody PromotionAdminService.CouponRequest r) { admin.updateCoupon(id, r); }
+
+    @GetMapping("/admin/flash-sales") @PreAuthorize("hasAnyRole('ADMIN','STAFF')") @SecurityRequirement(name = "bearer")
+    List<PromotionAdminService.FlashSaleAdminView> listFlash() { return admin.listFlashSales(); }
+
+    @PostMapping("/admin/flash-sales") @ResponseStatus(HttpStatus.CREATED) @PreAuthorize("hasRole('ADMIN')") @SecurityRequirement(name = "bearer")
+    Map<String, Long> createFlash(@Valid @RequestBody PromotionAdminService.FlashSaleRequest r) {
+        return Map.of("id", admin.createFlashSale(r));
+    }
+
+    @PatchMapping("/admin/flash-sales/{id}") @PreAuthorize("hasRole('ADMIN')") @SecurityRequirement(name = "bearer")
+    void toggleFlash(@PathVariable long id, @RequestBody Map<String, Boolean> body) {
+        admin.setFlashSaleActive(id, Boolean.TRUE.equals(body.get("active")));
+    }
+}

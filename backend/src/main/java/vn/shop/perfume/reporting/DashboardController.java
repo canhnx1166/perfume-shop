@@ -1,0 +1,42 @@
+package vn.shop.perfume.reporting;
+
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.time.LocalDate;
+import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1/admin")
+@PreAuthorize("hasAnyRole('ADMIN','STAFF')")
+@SecurityRequirement(name = "bearer")
+@Tag(name = "Dashboard (admin)")
+class DashboardController {
+    private final DashboardService svc;
+
+    DashboardController(DashboardService svc) { this.svc = svc; }
+
+    @GetMapping("/dashboard/summary")
+    DashboardService.Summary summary() { return svc.summary(); }
+
+    @GetMapping("/reports/daily")
+    List<DashboardService.DayPoint> daily(@RequestParam(defaultValue = "14") int days) { return svc.daily(days); }
+
+    @GetMapping("/reports/top-products")
+    List<DashboardService.TopProduct> top(@RequestParam(defaultValue = "30") int days, @RequestParam(defaultValue = "10") int limit) {
+        return svc.topProducts(days, limit);
+    }
+
+    /** Doanh thu theo ngày trong khoảng tùy chọn (function fn_revenue_by_day). */
+    @GetMapping("/reports/revenue")
+    List<DashboardService.DayPoint> revenue(@RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return svc.revenue(from, to);
+    }
+
+    /** Hàng sắp hết (function fn_low_stock). Bỏ threshold = dùng ngưỡng riêng từng biến thể. */
+    @GetMapping("/reports/low-stock")
+    List<DashboardService.LowStock> lowStock(@RequestParam(required = false) Integer threshold) {
+        return svc.lowStock(threshold);
+    }
+}

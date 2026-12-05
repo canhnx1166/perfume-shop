@@ -1,0 +1,8 @@
+.env
+
+# IDE / runtime (không đưa vào git)
+.idea/
+.run/
+uploads/
+*.log
+

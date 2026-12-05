@@ -1,0 +1,291 @@
+/* =====================================================================
+   Giao diện quản trị — CSS riêng, mọi quy tắc đều nằm dưới .admin-shell /
+   .admin-gate nên KHÔNG ảnh hưởng giao diện cửa hàng.
+   Chỉ dùng biến màu khai báo trong globals.css. Khoảng cách theo lưới 8px.
+   ===================================================================== */
+
+/* ---------- Khung ---------- */
+.admin-shell { --sidebar-w: 240px; --topbar-h: 56px; --card-radius: 8px;
+  display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: 100vh; background: var(--surface-2); color: var(--ink); font-size: 14px; }
+.admin-sidebar { background: var(--brand-strong); color: var(--on-brand); position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  display: flex; flex-direction: column; padding: 16px 12px; gap: 16px; }
+.admin-brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 12px; color: var(--on-brand); text-decoration: none; border-bottom: 1px solid rgb(255 255 255 / .14); }
+.admin-brand .icon { width: 28px; height: 28px; color: var(--accent-soft); }
+.admin-brand b { display: block; font-size: 17px; line-height: 1.2; }
+.admin-brand small { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-tint); }
+
+.admin-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.admin-nav .nav-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-tint-2); padding: 12px 12px 4px; }
+.admin-nav a { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 6px; color: var(--on-brand);
+  text-decoration: none; border-left: 3px solid transparent; }
+.admin-nav a .icon { width: 18px; height: 18px; flex: 0 0 18px; opacity: .9; }
+.admin-nav a:hover { background: var(--brand); }
+.admin-nav a.active { background: var(--brand); border-left-color: var(--accent-soft); font-weight: 700; }
+.admin-nav a:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
+.admin-nav .admin-nav-cta { margin-top: 8px; justify-content: center; background: var(--neutral-0); color: var(--brand-strong); font-weight: 700; border-left: 0; }
+.admin-nav .admin-nav-cta:hover { background: var(--brand-tint); }
+.admin-sidebar-foot { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid rgb(255 255 255 / .14); padding-top: 8px; }
+.admin-sidebar-foot a { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: 6px; color: var(--brand-tint-2); text-decoration: none; font-size: 13px; }
+.admin-sidebar-foot a:hover { background: var(--brand); color: var(--on-brand); }
+.admin-sidebar-foot .icon { width: 16px; height: 16px; }
+
+.admin-body { min-width: 0; display: flex; flex-direction: column; }
+
+/* ---------- Trang đăng nhập quản trị (/admin/dang-nhap) ---------- */
+.admin-login { min-height: 100vh; display: grid; place-items: center; padding: 24px; font-size: 14px; color: var(--ink);
+  background: linear-gradient(160deg, var(--brand-strong) 0 42%, var(--surface-2) 42% 100%); }
+.admin-login-card { width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: 32px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow-pop); }
+.admin-login-brand { display: flex; align-items: center; gap: 10px; color: var(--brand-strong); }
+.admin-login-brand .icon { width: 30px; height: 30px; color: var(--accent); }
+.admin-login-brand b { display: block; font-size: 18px; line-height: 1.2; }
+.admin-login-brand small { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+.admin-login h1 { font-size: 22px; margin: 8px 0 0; }
+.admin-login-sub { margin: 0; color: var(--ink-2); }
+.admin-login label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.admin-login input { height: 40px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: 6px; font: inherit; background: var(--surface); color: var(--ink); }
+.admin-login input:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+.admin-login button.primary { height: 42px; border-radius: 6px; font-weight: 700; margin-top: 4px; }
+.admin-login-error { margin: 0; padding: 10px 12px; border-radius: 6px; background: var(--err-soft); color: var(--err); }
+.admin-login-back { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--ink-2); text-decoration: none; font-size: 13px; }
+.admin-login-back:hover { color: var(--brand); }
+.admin-login-back .icon { width: 14px; height: 14px; }
+.admin-topbar { position: sticky; top: 0; z-index: 20; height: var(--topbar-h); display: flex; align-items: center; gap: 12px; padding: 0 24px;
+  background: var(--surface); border-bottom: 1px solid var(--line); }
+.admin-topbar .crumb { font-weight: 700; font-size: 15px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-topbar .crumb span { color: var(--ink-2); font-weight: 400; }
+.admin-user { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
+.admin-user b { font-size: 13px; } .admin-user small { font-size: 11.5px; color: var(--ink-2); }
+.admin-menu-btn { display: none !important; }
+.admin-shell .admin-main { width: 100%; max-width: 1320px; padding: 24px; }
+.admin-scrim { display: none; }
+.admin-gate { min-height: 100vh; display: grid; place-items: center; background: var(--surface-2); padding: 24px; }
+.admin-gate .panel { max-width: 520px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 32px; text-align: center; }
+.admin-gate h1 { font-size: 22px; margin: 0 0 8px; }
+
+/* ---------- Tiêu đề trang ---------- */
+.admin-shell .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.admin-shell .page-head h1 { font-size: 22px; line-height: 1.3; margin: 0; }
+.admin-shell .page-head p { margin: 4px 0 0; color: var(--ink-2); font-size: 13px; max-width: 720px; }
+.admin-shell .page-head .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.admin-shell h1 { font-size: 22px; margin: 0 0 16px; }
+.admin-shell h2 { font-size: 16px; margin: 0 0 12px; }
+.admin-shell h3 { font-size: 14px; margin: 16px 0 8px; }
+
+/* ---------- Card ---------- */
+.admin-shell .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--card-radius); box-shadow: none; padding: 20px; margin-bottom: 16px; }
+.admin-shell .panel > h2:first-child, .admin-shell .card-title { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 15px; margin: -4px 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.admin-shell .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.admin-shell .panel-head h1, .admin-shell .panel-head h2 { margin: 0; }
+.admin-shell .card-flush { padding: 0; overflow: clip; }
+.admin-shell .card-flush > .table-wrap, .admin-shell .card-flush > .table { margin: 0; }
+.admin-shell .hint { color: var(--ink-2); font-size: 12.5px; margin: 4px 0 0; }
+
+/* ---------- Toolbar lọc / tìm kiếm ---------- */
+.admin-shell .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px; margin-bottom: 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--card-radius); }
+.admin-shell .toolbar input:not([type=checkbox]) { flex: 1 1 260px; }
+.admin-shell .toolbar .count { margin-left: auto; color: var(--ink-2); font-size: 13px; }
+
+/* ---------- Nút ---------- */
+.admin-shell button, .admin-shell .button { height: 36px; padding: 0 14px; border-radius: 6px; font-size: 14px; font-weight: 600; line-height: 1;
+  border: 1px solid var(--control-border); background: var(--surface); color: var(--ink); text-decoration: none; white-space: nowrap; }
+.admin-shell button:hover:not(:disabled), .admin-shell .button:hover { background: var(--surface-2); }
+.admin-shell button.primary, .admin-shell .button.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.admin-shell button.primary:hover:not(:disabled), .admin-shell .button.primary:hover { background: var(--brand-strong); border-color: var(--brand-strong); }
+.admin-shell button.outline, .admin-shell .button.outline { border-color: var(--brand); color: var(--brand); background: var(--surface); }
+.admin-shell button.outline:hover:not(:disabled), .admin-shell .button.outline:hover { background: var(--brand-tint); }
+.admin-shell button.danger-solid { background: var(--err); border-color: var(--err); color: var(--on-brand); }
+.admin-shell button.danger-solid:hover:not(:disabled) { background: var(--danger-700); }
+.admin-shell button.outline.danger, .admin-shell .button.outline.danger { border-color: var(--err); color: var(--err) !important; }
+.admin-shell button.outline.danger:hover:not(:disabled) { background: var(--err-soft); }
+.admin-shell button.link { height: auto; padding: 4px 6px; border: 0; background: none; color: var(--brand); font-weight: 600; text-decoration: none; border-radius: 4px; }
+.admin-shell button.link:hover:not(:disabled) { background: var(--brand-tint); text-decoration: underline; }
+.admin-shell button.link.danger:hover:not(:disabled) { background: var(--err-soft); }
+.admin-shell .btn-sm { height: 30px !important; padding: 0 10px !important; font-size: 13px !important; }
+.admin-shell button .icon, .admin-shell .button .icon { width: 16px; height: 16px; }
+.admin-shell .admin-main a:not(.button):not(.quick-card):not(.tile) { color: var(--brand); }
+
+/* ---------- Form ---------- */
+.admin-shell label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.admin-shell label > small, .admin-shell label .muted { font-weight: 400; }
+.admin-shell label.inline { flex-direction: row; font-weight: 400; }
+.admin-shell input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), .admin-shell select { height: 38px; padding: 0 10px; border-radius: 6px; font-size: 14px; font-weight: 400; }
+.admin-shell textarea { padding: 10px; border-radius: 6px; font-size: 14px; font-weight: 400; resize: vertical; min-height: 96px; }
+.admin-shell .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; align-items: start; margin-top: 0; }
+.admin-shell .form-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-shell .form-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-top: 16px; margin-top: 16px; border-top: 1px solid var(--line); }
+.admin-shell .form-actions.sticky { position: sticky; bottom: 0; background: var(--surface); padding-bottom: 4px; z-index: 5; }
+.admin-shell .w-sm { width: 80px !important; } .admin-shell .w-md { width: 130px !important; }
+
+/* Bố cục form 2 cột: thông tin chính bên trái, ảnh/trạng thái/SEO bên phải */
+.admin-shell .form-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.admin-shell .form-layout > .col { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+
+/* Hàng lặp (nốt hương, biến thể, dòng phiếu nhập) */
+.admin-shell .repeat-head, .admin-shell .repeat-row { display: grid; gap: 8px; align-items: center; }
+.admin-shell .repeat-head { font-size: 12px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: .04em; padding: 0 0 6px; }
+.admin-shell .repeat-row { padding: 6px 0; border-top: 1px solid var(--line); }
+.admin-shell .repeat-row > * { min-width: 0; }
+.admin-shell .variants-grid { grid-template-columns: 1.4fr .6fr .8fr 1fr 1fr 1fr 40px; }
+.admin-shell .import-grid { grid-template-columns: 1fr 100px 150px 40px; }
+.admin-shell .notes-grid { grid-template-columns: 1fr 160px 40px; }
+.admin-shell .icon-btn { width: 36px; padding: 0 !important; color: var(--err) !important; border-color: var(--line) !important; font-size: 18px; }
+.admin-shell .icon-btn:hover:not(:disabled) { background: var(--err-soft) !important; }
+
+/* Lưới ảnh sản phẩm */
+.admin-shell .img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.admin-shell .img-tile { position: relative; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface-2); aspect-ratio: 1; }
+.admin-shell .img-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.admin-shell .img-tile .main-flag { position: absolute; left: 6px; top: 6px; background: var(--brand); color: var(--on-brand); font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+.admin-shell .img-tile .tile-actions { position: absolute; inset: auto 0 0 0; display: flex; justify-content: space-between; gap: 4px; padding: 4px;
+  background: rgb(46 43 39 / .72); opacity: 0; transition: opacity .15s; }
+.admin-shell .img-tile:hover .tile-actions, .admin-shell .img-tile:focus-within .tile-actions { opacity: 1; }
+.admin-shell .img-tile .tile-actions button { height: 26px; padding: 0 8px; font-size: 12px; border: 0; background: var(--neutral-0); color: var(--ink); }
+.admin-shell .img-tile .tile-actions button.del { color: var(--err); }
+.admin-shell .img-add { display: grid; place-items: center; text-align: center; gap: 4px; border: 2px dashed var(--control-border); border-radius: 8px;
+  aspect-ratio: 1; color: var(--brand); font-weight: 600; font-size: 12.5px; cursor: pointer; background: var(--surface); padding: 8px; }
+.admin-shell .img-add:hover { background: var(--brand-tint); }
+.admin-shell .img-add .icon { width: 22px; height: 22px; }
+.admin-shell .img-meta { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.admin-shell .img-meta .repeat-row { grid-template-columns: 40px 1fr; border: 0; padding: 0; }
+.admin-shell .img-meta .num { font-size: 12px; color: var(--ink-2); text-align: center; }
+
+/* ---------- Bảng ---------- */
+/* Desktop: không tạo vùng cuộn riêng để tiêu đề bảng dính theo trang; mobile: cuộn ngang */
+.admin-shell .table-wrap { overflow: visible; }
+.admin-shell .table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+.admin-shell .table th { position: sticky; top: var(--topbar-h); z-index: 2; background: var(--surface-2); color: var(--ink-2); font-size: 12px;
+  font-weight: 700; text-transform: uppercase; letter-spacing: .04em; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.admin-shell .table td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.admin-shell .table tbody tr:nth-child(even) td { background: var(--neutral-50); }
+.admin-shell .table tbody tr:hover td { background: var(--brand-tint); }
+.admin-shell .table tbody tr:last-child td { border-bottom: 0; }
+.admin-shell .table .num, .admin-shell .table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin-shell .table .col-actions { text-align: right; white-space: nowrap; width: 1%; }
+.admin-shell .table .col-actions > div { display: flex; gap: 4px; justify-content: flex-end; }
+.admin-shell .table .col-thumb { width: 64px; }
+.admin-shell .table .stack > div + div { margin-top: 2px; }
+.admin-shell .table input:not([type=checkbox]), .admin-shell .table select { height: 32px; }
+.admin-shell .table .sub { display: block; color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+.admin-shell .thumb.tiny { width: 48px; height: 48px; flex: 0 0 48px; border-radius: 6px; border: 1px solid var(--line); }
+.admin-shell .thumb.tiny .placeholder { font-size: 18px; }
+.admin-shell .low { color: var(--err); font-weight: 700; }
+
+/* ---------- Badge trạng thái (luôn có chữ, không chỉ dựa vào màu) ---------- */
+.admin-shell .badge, .admin-shell .status { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 12px;
+  font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--neutral-100); color: var(--neutral-700); }
+.admin-shell .badge::before, .admin-shell .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.admin-shell .badge-ok, .admin-shell .p-PUBLISHED { background: var(--ok-soft); color: var(--ok); }
+.admin-shell .badge-off, .admin-shell .p-ARCHIVED { background: var(--neutral-100); color: var(--neutral-700); }
+.admin-shell .p-DRAFT { background: var(--accent-tint); color: var(--warn); }
+
+/* ---------- Thông báo, trạng thái rỗng / đang tải ---------- */
+.admin-shell p.error, .admin-shell p.ok, .admin-shell .alert { display: flex; gap: 8px; align-items: flex-start; padding: 10px 14px; border-radius: 6px;
+  margin: 0 0 16px; font-size: 13.5px; border: 1px solid; }
+.admin-shell p.error, .admin-shell .alert.error { background: var(--err-soft); color: var(--err); border-color: var(--danger-600); }
+.admin-shell p.ok, .admin-shell .alert.ok { background: var(--ok-soft); color: var(--ok); border-color: var(--success-600); }
+.admin-shell td.error, .admin-shell span.error, .admin-shell div.error { color: var(--err); }
+.admin-shell .empty-state { text-align: center; padding: 40px 16px; color: var(--ink-2); }
+.admin-shell .empty-state b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 4px; }
+.admin-shell .loading { padding: 32px 16px; text-align: center; color: var(--ink-2); }
+.admin-shell .loading::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px;
+  border: 2px solid var(--line); border-top-color: var(--brand); border-radius: 50%; animation: admin-spin .8s linear infinite; }
+@keyframes admin-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .admin-shell .loading::before { animation: none; } }
+
+/* ---------- Phân trang ---------- */
+.admin-shell .pager { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); }
+.admin-shell .pager span { color: var(--ink-2); font-size: 13px; min-width: 64px; text-align: center; }
+.admin-shell .pager button { width: 36px; padding: 0; }
+
+/* ---------- Thẻ số liệu & lối tắt (Tổng quan) ---------- */
+.admin-shell .stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.admin-shell .tile { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--brand); border-radius: var(--card-radius);
+  box-shadow: none; padding: 16px; display: flex; flex-direction: column; gap: 4px; color: var(--ink); text-decoration: none; }
+.admin-shell a.tile:hover { background: var(--brand-tint); }
+.admin-shell .tile span { color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.admin-shell .tile b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.admin-shell .tile small { color: var(--ink-2); }
+.admin-shell .quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.admin-shell .quick-card { display: flex; gap: 12px; align-items: center; padding: 16px; border-radius: var(--card-radius); background: var(--surface);
+  border: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.admin-shell .quick-card .icon { width: 36px; height: 36px; padding: 8px; border-radius: 8px; background: var(--brand-tint); color: var(--brand); flex: 0 0 36px; }
+.admin-shell .quick-card b { display: block; } .admin-shell .quick-card small { color: var(--ink-2); }
+.admin-shell .quick-card:hover { border-color: var(--brand); }
+.admin-shell .quick-card.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.admin-shell .quick-card.primary .icon { background: var(--brand-strong); color: var(--on-brand); }
+.admin-shell .quick-card.primary small { color: var(--brand-tint-2); }
+.admin-shell .quick-card.primary:hover { background: var(--brand-strong); }
+
+/* ---------- Đơn hàng ---------- */
+.admin-shell .tabs { display: flex; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--card-radius); box-shadow: none;
+  padding: 0 8px; margin-bottom: 16px; overflow-x: auto; }
+.admin-shell .tab { flex: 0 0 auto; height: 48px; padding: 0 16px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none;
+  font-weight: 600; color: var(--ink-2); }
+.admin-shell .tab:hover:not(:disabled) { background: none; color: var(--ink); }
+.admin-shell .tab.active { color: var(--brand); border-bottom-color: var(--brand); }
+.admin-shell .tab .count { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 10px;
+  background: var(--surface-2); color: var(--ink-2); font-size: 11.5px; }
+.admin-shell .tab.active .count { background: var(--brand); color: var(--on-brand); }
+.admin-shell .order-card { padding: 0; overflow: clip; }
+.admin-shell .order-card > * { padding-left: 20px; padding-right: 20px; }
+.admin-shell .order-head { padding-top: 14px; padding-bottom: 14px; background: var(--neutral-50); }
+.admin-shell .order-foot { padding-top: 14px; padding-bottom: 14px; }
+.admin-shell .order-card .row.end { padding-bottom: 16px; }
+.admin-shell .co-row { gap: 16px; }
+.admin-shell .co-row > span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin-shell .timeline { display: flex; list-style: none; margin: 16px 0 8px; padding-top: 0; padding-bottom: 0; }
+.admin-shell .timeline li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; position: relative; font-size: 12.5px; color: var(--ink-2); }
+.admin-shell .timeline li::before { content: ""; position: absolute; top: 11px; left: -50%; right: 50%; height: 2px; background: var(--line); }
+.admin-shell .timeline li:first-child::before { display: none; }
+.admin-shell .timeline .dot { display: grid; place-items: center; width: 24px; height: 24px; margin: 0; border-radius: 50%; position: relative; z-index: 1;
+  background: var(--surface); border: 2px solid var(--line); font-size: 12px; line-height: 1; font-weight: 700; color: var(--ink-2); }
+.admin-shell .timeline li.done { color: var(--ok); font-weight: 600; }
+.admin-shell .timeline li.done::before { background: var(--ok); }
+.admin-shell .timeline li.done .dot { background: var(--ok); border-color: var(--ok); color: var(--on-brand); }
+.admin-shell .timeline small { display: block; font-weight: 400; color: var(--ink-2); font-size: 11.5px; }
+
+/* ---------- Danh sách + form bên phải (Thương hiệu, Danh mục, Banner) ---------- */
+.admin-shell .split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.admin-shell .split > form.panel { position: sticky; top: calc(var(--topbar-h) + 16px); }
+.admin-shell .table tbody tr.is-editing td { background: var(--accent-tint); }
+.admin-shell .logo-pick { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+
+/* ---------- Khác ---------- */
+.admin-shell .banner-thumb { width: 140px; height: 48px; border-radius: 6px; color: var(--on-brand); font-size: 11px; padding: 6px; overflow: hidden; }
+.admin-shell .row-muted td { opacity: .6; }
+.admin-shell .flash-admin { border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+.admin-shell .bars { margin-top: 8px; }
+.admin-shell details summary { cursor: pointer; color: var(--brand); font-weight: 600; margin-top: 8px; }
+.admin-shell .tree-indent { display: inline-block; color: var(--ink-2); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1100px) {
+  .admin-shell .form-layout, .admin-shell .split { grid-template-columns: 1fr; }
+  .admin-shell .split > form.panel { position: static; }
+}
+@media (max-width: 900px) {
+  .admin-shell { grid-template-columns: 1fr; }
+  .admin-sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 260px; height: auto; z-index: 40; transform: translateX(-100%); transition: transform .2s; }
+  .admin-shell.nav-open .admin-sidebar { transform: none; box-shadow: var(--shadow-pop); }
+  .admin-shell.nav-open .admin-scrim { display: block; position: fixed; inset: 0; background: rgb(46 43 39 / .45); z-index: 30; }
+  .admin-menu-btn { display: inline-flex !important; width: 40px; padding: 0 !important; }
+  .admin-topbar { padding: 0 12px; gap: 8px; }
+  .admin-user { display: none; }
+  .admin-topbar .hide-sm { display: none; }
+  .admin-shell .admin-main { padding: 16px 12px 32px; }
+  .admin-shell .form-grid.cols-2 { grid-template-columns: 1fr; }
+  .admin-shell .table th { position: static; }
+  .admin-shell .table-wrap { overflow-x: auto; }
+  .admin-shell .variants-grid { grid-template-columns: 1fr 1fr; }
+  .admin-shell .repeat-head.variants-grid { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .admin-sidebar { transition: none; } }
+
+/* ---------- Tổng quan: 2 thẻ ngang nhau + chọn khoảng ngày ---------- */
+.admin-shell .split-even { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.admin-shell .split-even > .panel { margin: 0; }
+.admin-shell .tabs-mini { display: inline-flex; gap: 6px; }
+@media (max-width: 1100px) { .admin-shell .split-even { grid-template-columns: 1fr; } }

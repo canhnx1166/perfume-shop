@@ -1,0 +1,104 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import Stars from "./Stars";
+import { api } from "@/lib/auth";
+import { useAuth } from "@/lib/useAuth";
+import type { Page } from "@/lib/api";
+
+interface Review { id: number; author: string; rating: number; content?: string; variantLabel?: string; createdAt: string }
+interface Summary { average?: number; count: number; distribution: Record<string, number> }
+
+export default function Reviews({ slug }: { slug: string }) {
+  const user = useAuth();
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [page, setPage] = useState<Page<Review> | null>(null);
+  const [filter, setFilter] = useState<number | null>(null);
+  const [p, setP] = useState(0);
+  const [elig, setElig] = useState<{ canReview: boolean; reason?: string } | null>(null);
+  const [rating, setRating] = useState(5);
+  const [content, setContent] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    fetch(`/api/v1/products/${slug}/reviews/summary`).then((r) => r.json()).then(setSummary).catch(() => {});
+    const q = new URLSearchParams({ page: String(p), size: "5" });
+    if (filter) q.set("rating", String(filter));
+    fetch(`/api/v1/products/${slug}/reviews?${q}`).then((r) => r.json()).then(setPage).catch(() => {});
+  }, [slug, p, filter]);
+
+  useEffect(load, [load]);
+  useEffect(() => {
+    if (user === undefined) return;
+    if (!user) { setElig({ canReview: false, reason: "Đăng nhập để đánh giá" }); return; }
+    api<{ canReview: boolean; reason?: string }>(`/products/${slug}/reviews/eligibility`).then(setElig).catch(() => {});
+  }, [user, slug]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    try {
+      await api(`/products/${slug}/reviews`, { method: "POST", json: { rating, content } });
+      setElig({ canReview: false, reason: "Cảm ơn bạn đã đánh giá!" });
+      setContent(""); setP(0); setFilter(null); load();
+    } catch (e) { setErr((e as Error).message); }
+  }
+
+  return (
+    <section className="panel" id="danh-gia">
+      <h2>Đánh giá sản phẩm</h2>
+      {summary && (
+        <div className="rating-summary">
+          <div className="avg">
+            <strong>{summary.average ?? "–"}</strong><span>trên 5</span>
+            <Stars value={summary.average} size="lg" />
+            <span className="muted small">{summary.count} đánh giá</span>
+          </div>
+          <div className="filters-inline">
+            <button className={filter == null ? "chip selected" : "chip"} onClick={() => { setFilter(null); setP(0); }}>Tất cả</button>
+            {[5, 4, 3, 2, 1].map((s) => (
+              <button key={s} className={filter === s ? "chip selected" : "chip"} onClick={() => { setFilter(s); setP(0); }}>
+                {s} sao ({summary.distribution[s] ?? 0})
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {elig?.canReview ? (
+        <form className="review-form" onSubmit={submit}>
+          <div className="star-input" role="radiogroup" aria-label="Chọn số sao">
+            {[1, 2, 3, 4, 5].map((s) => (
+              <button key={s} type="button" role="radio" aria-checked={rating === s} onClick={() => setRating(s)}
+                className={s <= rating ? "on" : ""} aria-label={`${s} sao`}>★</button>
+            ))}
+          </div>
+          <textarea value={content} onChange={(e) => setContent(e.target.value)} maxLength={2000}
+            placeholder="Mùi hương, độ lưu hương, độ tỏa… (không bắt buộc)" />
+          {err && <p className="error">{err}</p>}
+          <button className="primary">Gửi đánh giá</button>
+        </form>
+      ) : elig?.reason && (
+        <p className="muted small">
+          {elig.reason}{user === null && <> · <Link href={`/dang-nhap?next=${encodeURIComponent(`/`)}`}>Đăng nhập</Link></>}
+        </p>
+      )}
+      {page && page.content.length === 0 && <p className="muted">Chưa có đánh giá nào{filter ? ` ${filter} sao` : ""}.</p>}
+      <ul className="review-list">
+        {page?.content.map((r) => (
+          <li key={r.id}>
+            <div className="review-head"><b>{r.author}</b><Stars value={r.rating} /></div>
+            <p className="muted small">{new Date(r.createdAt).toLocaleDateString("vi-VN")}{r.variantLabel ? ` · Phân loại: ${r.variantLabel}` : ""}</p>
+            {r.content && <p>{r.content}</p>}
+          </li>
+        ))}
+      </ul>
+      {page && page.totalPages > 1 && (
+        <div className="pager">
+          <button disabled={p === 0} onClick={() => setP(p - 1)}>‹</button>
+          <span>{p + 1}/{page.totalPages}</span>
+          <button disabled={p >= page.totalPages - 1} onClick={() => setP(p + 1)}>›</button>
+        </div>
+      )}
+    </section>
+  );
+}

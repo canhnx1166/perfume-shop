@@ -1,0 +1,12 @@
+# Chỉ PostgreSQL cho lúc chạy backend trong IntelliJ: docker compose -f docker-compose.db.yml up -d
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: perfume
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop
+    ports: ["5432:5432"]
+    volumes: [pgdata-dev:/var/lib/postgresql/data]
+volumes:
+  pgdata-dev: {}

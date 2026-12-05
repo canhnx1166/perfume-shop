@@ -1,0 +1,68 @@
+# Chạy: copy .env.example thành .env, sửa mật khẩu, rồi `docker compose up -d --build`
+# Web: http://localhost:3000  ·  API + Swagger: http://localhost:8080/swagger-ui.html
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: perfume
+      POSTGRES_USER: ${DB_USER:-shop}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Đặt DB_PASSWORD trong .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-shop} -d perfume"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_URL: jdbc:postgresql://postgres:5432/perfume
+      DB_USER: ${DB_USER:-shop}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Đặt JWT_SECRET (>= 32 ký tự) trong .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+    ports: ["8080:8080"]
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3000}
+    depends_on: [api]
+    environment:
+      API_URL: http://api:8080
+    ports: ["3000:3000"]
+
+  # ---- Chưa dùng ở MVP; bật bằng `docker compose --profile later up -d` khi làm Sprint 3–4 ----
+  redis:
+    image: redis:7
+    profiles: ["later"]
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    profiles: ["later"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER:-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:-change-me-minio}
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+  n8n:
+    image: n8nio/n8n
+    profiles: ["later"]
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: ${DB_USER:-shop}
+      DB_POSTGRESDB_PASSWORD: ${DB_PASSWORD}
+    ports: ["5678:5678"]
+
+volumes:
+  pgdata: {}
+  miniodata: {}
