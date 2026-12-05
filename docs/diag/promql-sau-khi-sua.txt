@@ -1,0 +1,20 @@
+== truoc
+hikari pending max {'{}': 281.0}
+hikari acquire max s {'{}': 30.0154}
+hikari timeouts {'{}': 88.8}
+status trong lúc DB hết kết nối {'{"status": "200"}': 572.5, '{"status": "401"}': 37.5, '{"status": "201"}': 5.0, '{"status": "404"}': 27.5, '{"status": "400"}': 25.0, '{"status": "429"}': 57.5, '{"status": "500"}': 92.5, '{"status": "409"}': 3.75, '{"status": "502"}': 0.0}
+p95 toàn API lúc DB {'{}': 30.0}
+max time lúc DB {'{}': 30.0214}
+checkout status {'{"status": "200"}': 9.1429, '{"status": "502"}': 5.7143}
+429 theo uri {'{"uri": "UNKNOWN"}': 37.3333}
+503 reports {'{"status": "200", "uri": "/api/v1/admin/reports/revenue.xlsx"}': 90.6667, '{"status": "200", "uri": "/api/v1/admin/reports/revenue.pdf"}': 149.3333, '{"status": "400", "uri": "/api/v1/admin/reports/revenue.pdf"}': 0.0, '{"status": "400", "uri": "/api/v1/admin/reports/revenue.xlsx"}': 0.0}
+== sau
+hikari pending max {'{}': 79.0}
+hikari acquire max s {'{}': 5.1933}
+hikari timeouts {'{}': 392.3268}
+status trong lúc DB hết kết nối {'{"status": "200"}': 761.25, '{"status": "401"}': 32.5, '{"status": "201"}': 11.25, '{"status": "404"}': 43.75, '{"status": "400"}': 33.75, '{"status": "500"}': 0.0, '{"status": "409"}': 1.25, '{"status": "429"}': 62.5, '{"status": "503"}': 516.604}
+p95 toàn API lúc DB {'{}': 5.5239}
+max time lúc DB {'{}': 5.6498}
+checkout status {'{"status": "200"}': 14.8571, '{"status": "502"}': 2.3763, '{"status": "503"}': 4.9032}
+429 theo uri {'{"uri": "/api/v1/auth/login"}': 21.3333}
+503 reports {'{"status": "200", "uri": "/api/v1/admin/reports/revenue.xlsx"}': 107.192, '{"status": "200", "uri": "/api/v1/admin/reports/revenue.pdf"}': 97.4557, '{"status": "503", "uri": "/api/v1/admin/reports/revenue.pdf"}': 0.0, '{"status": "503", "uri": "/api/v1/admin/reports/revenue.xlsx"}': 0.0}

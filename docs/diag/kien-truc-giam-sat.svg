@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="430" viewBox="0 0 1000 430" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/>
+    </marker>
+    <style>
+      .b{fill:#fff;stroke:#9ca3af;stroke-width:1.4;rx:8}
+      .api{fill:#eaf2fd;stroke:#2a78d6}
+      .obs{fill:#eefaf5;stroke:#1baa7d}
+      .graf{fill:#fff4ea;stroke:#e8743b}
+      .t{fill:#111827;font-weight:600;text-anchor:middle}
+      .s{fill:#4b5563;font-size:11.5px;text-anchor:middle}
+      .l{fill:#6b7280;font-size:11px}
+      .e{stroke:#4b5563;stroke-width:1.4;fill:none;marker-end:url(#a)}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="998" height="428" rx="10" fill="#fafafa" stroke="#e5e7eb"/>
+  <text x="16" y="24" class="l" font-size="12">Máy dev (mọi cổng chỉ mở trên 127.0.0.1)</text>
+
+  <rect class="b" x="20" y="60" width="150" height="54"/><text class="t" x="95" y="83">k6 (Docker)</text><text class="s" x="95" y="101">tải trên API + web</text>
+  <rect class="b" x="20" y="170" width="150" height="54"/><text class="t" x="95" y="193">Web Next.js :3000</text><text class="s" x="95" y="211">SSR gọi backend</text>
+  <rect class="b api" x="250" y="150" width="220" height="94"/><text class="t" x="360" y="178">Backend Spring Boot :8080</text>
+  <text class="s" x="360" y="198">profile dev, chaos</text><text class="s" x="360" y="216">Micrometer · Logback JSON · OTel</text><text class="s" x="360" y="233">PayOS adapter + circuit breaker</text>
+
+  <rect class="b" x="250" y="300" width="120" height="54"/><text class="t" x="310" y="323">PostgreSQL</text><text class="s" x="310" y="341">perfume, Hikari 10</text>
+  <rect class="b" x="385" y="300" width="95" height="54"/><text class="t" x="432" y="323">Redis</text><text class="s" x="432" y="341">cache, rate limit</text>
+  <rect class="b" x="250" y="40" width="220" height="54"/><text class="t" x="360" y="63">payment-stub (nginx)</text><text class="s" x="360" y="81">ok / lỗi 500 / dừng</text>
+
+  <rect class="b obs" x="560" y="60" width="160" height="54"/><text class="t" x="640" y="83">Prometheus :9090</text><text class="s" x="640" y="101">metric + exemplar</text>
+  <rect class="b obs" x="560" y="170" width="70" height="54"/><text class="t" x="595" y="201">Alloy</text>
+  <rect class="b obs" x="650" y="170" width="70" height="54"/><text class="t" x="685" y="193">Loki</text><text class="s" x="685" y="211">:3100</text>
+  <rect class="b obs" x="560" y="280" width="160" height="54"/><text class="t" x="640" y="303">Tempo :3200</text><text class="s" x="640" y="321">trace (OTLP :4318)</text>
+  <rect class="b graf" x="800" y="150" width="180" height="94"/><text class="t" x="890" y="180">Grafana :3002</text>
+  <text class="s" x="890" y="200">dashboard Perfume API</text><text class="s" x="890" y="218">6 cảnh báo</text><text class="s" x="890" y="235">log ↔ trace ↔ metric</text>
+
+  <path class="e" d="M95,114 V170"/>
+  <path class="e" d="M170,87 C215,87 215,165 250,170"/>
+  <path class="e" d="M170,197 H250"/>
+  <path class="e" d="M310,244 V300"/>
+  <path class="e" d="M432,244 V300"/>
+  <path class="e" d="M360,150 V94"/><text class="l" x="368" y="128">gọi cổng</text>
+  <path class="e" d="M470,165 C520,150 520,95 560,90"/><text class="l" x="478" y="118">/actuator/prometheus</text>
+  <path class="e" d="M470,197 H560"/><text class="l" x="482" y="190">log JSON</text>
+  <path class="e" d="M630,197 H650"/>
+  <path class="e" d="M470,228 C520,250 520,300 560,305"/><text class="l" x="478" y="275">trace OTLP</text>
+  <path class="e" d="M720,87 C770,90 770,160 800,170"/>
+  <path class="e" d="M720,197 H800"/>
+  <path class="e" d="M720,307 C770,305 770,235 800,225"/>
+</svg>
