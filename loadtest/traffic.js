@@ -32,8 +32,8 @@ const ALL = {
   loginSpam: { executor: 'constant-arrival-rate', rate: 1, timeUnit: '1s', preAllocatedVUs: 2, maxVUs: 30, exec: 'loginSpam' },
   // đặt đơn COD thật (LOADTEST) rồi bấm thanh toán online -> adapter PayOS thật qua circuit breaker "payment"
   orders: { executor: 'constant-arrival-rate', rate: 20, timeUnit: '1m', preAllocatedVUs: 3, maxVUs: 60, exec: 'orders' },
-  // admin xuất báo cáo doanh thu Excel/PDF khoảng ngày lớn (fn_revenue_by_day, fn_top_products, POI, OpenPDF)
-  reports: { executor: 'constant-arrival-rate', rate: 3, timeUnit: '1s', preAllocatedVUs: 10, maxVUs: 60, exec: 'reports' },
+  // admin xuất báo cáo doanh thu Excel/PDF khoảng ~1 năm (fn_revenue_by_day, fn_top_products, POI, OpenPDF)
+  reports: { executor: 'constant-arrival-rate', rate: 6, timeUnit: '1s', preAllocatedVUs: 10, maxVUs: 60, exec: 'reports' },
 };
 
 export const options = {
@@ -126,9 +126,9 @@ export function orders(data) {
 
 export function reports(data) {
   if (!data.admin) return;
-  // khoảng ngày khác nhau mỗi lần để không trúng cache REPORTS
-  const end = new Date(Date.now() - Math.floor(Math.random() * 30) * 86400000);
-  const start = new Date(end.getTime() - (365 + Math.floor(Math.random() * 1500)) * 86400000);
+  // khoảng ngày khác nhau mỗi lần để không trúng cache REPORTS; backend cho tối đa 366 ngày mỗi báo cáo
+  const end = new Date(Date.now() - Math.floor(Math.random() * 1000) * 86400000);
+  const start = new Date(end.getTime() - (300 + Math.floor(Math.random() * 66)) * 86400000);
   const d = (x) => x.toISOString().slice(0, 10);
   const fmt = Math.random() < 0.5 ? 'xlsx' : 'pdf';
   http.get(`${API}/api/v1/admin/reports/revenue.${fmt}?from=${d(start)}&to=${d(end)}`,

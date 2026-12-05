@@ -246,7 +246,7 @@ Hoặc bật/tắt từng sự cố trong trang admin **Hệ thống (dev) → G
 | — | 429 | k6 dò mật khẩu `/auth/login` từ 1 IP, Bucket4j trên Redis chặn sau 10 lần/phút | Tỉ lệ 4xx, 429, 5xx |
 | 2 | Độ trễ | chèn 800–3000 ms vào `/api/v1/products/**`, `/api/v1/orders/quote` | Độ trễ p95 theo endpoint, p95 toàn API |
 | 3 | Lỗi 5xx | 30% request `/api/v1/products`, `/api/v1/orders` trả 500 | Tỉ lệ lỗi 5xx |
-| 4 | GC / heap | admin xuất báo cáo Excel/PDF khoảng ngày 1–5 năm, 3 lần/giây (POI, OpenPDF, `fn_revenue_by_day`) | GC: thời gian dọn rác, Bộ nhớ heap, Kết nối DB |
+| 4 | GC / heap | admin xuất báo cáo Excel/PDF khoảng ~1 năm, 6 lần/giây (POI, OpenPDF, `fn_revenue_by_day`) | GC: thời gian dọn rác, Bộ nhớ heap, Kết nối DB |
 | 5 | Rò rỉ bộ nhớ | giữ thêm 60 MB mỗi 10 giây, trần 60% heap, rồi giải phóng | Bộ nhớ heap: đang dùng vs tối đa |
 | 6 | Luồng | 300 luồng bị treo 60 giây | Luồng JVM |
 | 7 | Hết kết nối DB | giữ toàn bộ pool Hikari của app bằng `pg_sleep` 45 giây; web và API thật treo, quá 30 giây thì lỗi | Kết nối DB: đang chờ / timeout |
@@ -255,6 +255,9 @@ Hoặc bật/tắt từng sự cố trong trang admin **Hệ thống (dev) → G
 **Dữ liệu thử:** đơn do k6 tạo có tên khách `LOADTEST k6 …` **và** ghi chú `LOADTEST`. Cuối kịch bản (hoặc nút
 "Dọn đơn LOADTEST") các đơn này được hủy qua `OrderService` (trả kho đã giữ) rồi xóa hẳn; đơn thật không bị đụng.
 Ô **Sự cố giả lập đang bật** trên Grafana cho biết sự cố nào đang chạy để đối chiếu với các biểu đồ.
+
+Kết quả một lần chạy thật (05/12/2026, dữ liệu Prometheus mà Grafana hiển thị): `docs/chaos-1-luu-luong-loi.png`,
+`docs/chaos-2-do-tre.png`, `docs/chaos-3-jvm.png`, `docs/chaos-4-database.png`, `docs/chaos-5-thanh-toan.png`.
 
 ## Chạy song song trên cổng khác (8081 / 3001)
 

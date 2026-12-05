@@ -70,7 +70,7 @@ try {
     Wait-Phase 75; Chaos Delete "/error" | Out-Null
 
     $rep = [int](150 * $Scale)
-    Say "4/8 Admin xuất báo cáo Excel/PDF khoảng ngày lớn liên tục (3/giây) -> 'GC', 'heap', 'Kết nối DB'"
+    Say "4/8 Admin xuất báo cáo Excel/PDF khoảng ~1 năm liên tục (6/giây) -> 'GC', 'heap', 'Kết nối DB'"
     Start-K6 "perfume-k6-reports" "reports" $rep
     Wait-Phase 75
 
