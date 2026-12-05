@@ -643,7 +643,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Cổng thanh toán giả: kết quả gọi / giây",
+      "title": "Cổng thanh toán (PayOS): kết quả gọi / giây",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -672,16 +672,11 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (result) (rate(chaos_payment_calls_total{application=\"perfume-api\",instance_name=~\"$instance\"}[1m]))",
-          "legendFormat": "{{result}}"
-        },
-        {
-          "refId": "B",
           "expr": "sum by (kind) (rate(resilience4j_circuitbreaker_calls_seconds_count{application=\"perfume-api\",instance_name=~\"$instance\",name=\"payment\"}[1m]))",
           "legendFormat": "circuit breaker: {{kind}}"
         }
       ],
-      "description": "failed = cổng lỗi; rejected = mạch đang MỞ nên không gọi cổng (trả lỗi ngay, bảo vệ hệ thống)."
+      "description": "successful = cổng trả OK; failed = cổng lỗi; not_permitted = mạch đang MỞ nên không gọi cổng (trả lỗi ngay, bảo vệ hệ thống)."
     },
     {
       "type": "timeseries",
