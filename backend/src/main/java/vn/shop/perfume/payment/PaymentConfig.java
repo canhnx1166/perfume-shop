@@ -25,14 +25,21 @@ class PaymentConfig {
 
     @Bean
     ResilientCall paymentCall(CircuitBreakerRegistry registry) {
-        CircuitBreaker cb = registry.circuitBreaker("payment");
+        return circuitBreakerCall(registry.circuitBreaker("payment"));
+    }
+
+    static ResilientCall circuitBreakerCall(CircuitBreaker cb) {
         return new ResilientCall() {
             @Override
             public <T> T call(Supplier<T> call) {
                 try {
                     return cb.executeSupplier(call);
                 } catch (CallNotPermittedException e) {
-                    throw new GatewayException("Cổng thanh toán đang tạm ngưng do lỗi liên tiếp, vui lòng thử lại sau ít phút", e);
+                    // mạch mở: sau wait-duration-in-open-state sẽ cho gọi thử lại (HALF_OPEN)
+                    long waitMs = cb.getCircuitBreakerConfig().getWaitIntervalFunctionInOpenState().apply(1);
+                    int retryAfter = (int) Math.max(1, Math.ceil(waitMs / 1000.0));
+                    throw new GatewayUnavailableException(
+                            "Cổng thanh toán đang tạm ngưng do lỗi liên tiếp, vui lòng thử lại sau ít phút", retryAfter, e);
                 } catch (RestClientException e) {
                     throw new GatewayException("Không kết nối được cổng thanh toán", e);
                 }

@@ -58,6 +58,9 @@ class PaymentController {
         try {
             return gateway.createCheckout(new CheckoutRequest(target.id(), target.code(), target.amount(),
                     "Don " + target.code(), props.returnUrl(), req.getRemoteAddr()));
+        } catch (GatewayUnavailableException e) {
+            log.warn("Tạo thanh toán {} cho đơn {}: mạch đang mở, không gọi cổng", gateway.name(), target.code());
+            throw ApiException.unavailable("Cổng thanh toán tạm ngưng", e.getMessage(), e.retryAfterSeconds());
         } catch (GatewayException e) {
             log.warn("Tạo thanh toán {} cho đơn {} lỗi: {}", gateway.name(), target.code(), e.getMessage());
             throw new ApiException(HttpStatus.BAD_GATEWAY, "Cổng thanh toán lỗi", e.getMessage());
