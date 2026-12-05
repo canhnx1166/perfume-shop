@@ -23,6 +23,7 @@ class RevenueExportIntegrationTest extends AbstractIntegrationTest {
     @Value("${local.server.port}") int port;
     @Autowired JsonMapper json;
     @Autowired DashboardService dashboard;
+    @Autowired ReportExportLimiter limiter;
     final HttpClient http = HttpClient.newHttpClient();
 
     String token() throws Exception {
@@ -72,5 +73,22 @@ class RevenueExportIntegrationTest extends AbstractIntegrationTest {
         String text = new PdfTextExtractor(reader).getTextFromPage(1);
         reader.close();
         assertThat(text).contains("Báo cáo doanh thu", "Sản phẩm bán chạy", "Tổng doanh thu", RevenueReportExporter.vnd(expectedRevenue));
+    }
+
+    @Test
+    void tooManyConcurrentExportsGet503WithRetryAfter() throws Exception {
+        LocalDate to = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")), from = to.minusDays(6);
+        String token = token();
+        int held = 0;
+        while (limiter.tryHold()) held++; // giả như đang có đủ số lần xuất chạy cùng lúc
+        try {
+            var busy = get("/api/v1/admin/reports/revenue.pdf?from=" + from + "&to=" + to, token);
+            assertThat(busy.statusCode()).isEqualTo(503);
+            assertThat(busy.headers().firstValue("Retry-After")).hasValue("5");
+        } finally {
+            for (int i = 0; i < held; i++) limiter.releaseHold();
+        }
+        assertThat(held).as("mặc định 2 lần xuất đồng thời").isEqualTo(2);
+        assertThat(get("/api/v1/admin/reports/revenue.pdf?from=" + from + "&to=" + to, token).statusCode()).isEqualTo(200);
     }
 }

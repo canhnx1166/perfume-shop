@@ -18,7 +18,9 @@ import vn.shop.perfume.shared.ApiException;
  * fn_low_stock trong PostgreSQL (V3__db_functions.sql); các function bỏ qua đơn đã hủy.
  */
 @Service
-@Transactional(readOnly = true)
+// Timeout truy vấn báo cáo (giây): Spring đặt Statement.setQueryTimeout cho mọi câu SQL trong transaction, truy vấn
+// chậm bất thường bị hủy thay vì giữ kết nối pool mãi.
+@Transactional(readOnly = true, timeoutString = "${app.reports.query-timeout-seconds:15}")
 public class DashboardService {
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private final JdbcClient jdbc;

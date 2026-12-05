@@ -8,6 +8,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/perfume}
     username: ${DB_USER:shop}
     password: ${DB_PASSWORD:shop}
+    hikari:
+      # Hết kết nối thì chờ tối đa chừng này (ms) rồi trả 503 + Retry-After, thay vì treo 30 giây mặc định
+      connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:5000}
+      maximum-pool-size: ${DB_POOL_SIZE:10}
   jpa:
     open-in-view: false
     hibernate:
@@ -105,7 +109,11 @@ app:
       - { name: login, method: POST, path: /api/v1/auth/login, capacity: 10, period: 1m }
       - { name: register, method: POST, path: /api/v1/auth/register, capacity: 5, period: 10m }
       - { name: orders, method: POST, path: /api/v1/orders, capacity: 10, period: 1m }
-      - { name: checkout, method: POST, path: "/api/v1/payments/*/checkout", capacity: 10, period: 1m }
+      - { name: checkout, method: POST, path: "/api/v1/payments/*/checkout", capacity: 10, period: 1m, uri: "/api/v1/payments/{code}/checkout" }
+  # Báo cáo: timeout mỗi truy vấn và số file Excel/PDF được xuất cùng lúc (vượt thì 503 + Retry-After)
+  reports:
+    query-timeout-seconds: ${REPORT_QUERY_TIMEOUT_SECONDS:15}
+    max-concurrent-exports: ${REPORT_MAX_CONCURRENT_EXPORTS:2}
   # n8n: để trống thì không gửi gì
   n8n:
     webhook-url: ${N8N_WEBHOOK_URL:}

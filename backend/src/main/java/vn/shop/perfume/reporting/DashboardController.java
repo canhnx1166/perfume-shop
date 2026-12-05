@@ -19,8 +19,11 @@ import org.springframework.web.bind.annotation.*;
 class DashboardController {
     private final DashboardService svc;
     private final RevenueReportExporter exporter;
+    private final ReportExportLimiter limiter;
 
-    DashboardController(DashboardService svc, RevenueReportExporter exporter) { this.svc = svc; this.exporter = exporter; }
+    DashboardController(DashboardService svc, RevenueReportExporter exporter, ReportExportLimiter limiter) {
+        this.svc = svc; this.exporter = exporter; this.limiter = limiter;
+    }
 
     @GetMapping("/dashboard/summary")
     DashboardService.Summary summary() { return svc.summary(); }
@@ -48,14 +51,14 @@ class DashboardController {
     /** Excel doanh thu theo ngày + top sản phẩm (Apache POI). */
     @GetMapping("/reports/revenue.xlsx")
     ResponseEntity<byte[]> revenueXlsx(@RequestParam LocalDate from, @RequestParam LocalDate to) {
-        return file(exporter.xlsx(from, to), "doanh-thu_" + from + "_" + to + ".xlsx",
+        return file(limiter.run(() -> exporter.xlsx(from, to)), "doanh-thu_" + from + "_" + to + ".xlsx",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     }
 
     /** PDF doanh thu (OpenPDF, font nhúng có dấu tiếng Việt). */
     @GetMapping("/reports/revenue.pdf")
     ResponseEntity<byte[]> revenuePdf(@RequestParam LocalDate from, @RequestParam LocalDate to) {
-        return file(exporter.pdf(from, to), "doanh-thu_" + from + "_" + to + ".pdf", MediaType.APPLICATION_PDF_VALUE);
+        return file(limiter.run(() -> exporter.pdf(from, to)), "doanh-thu_" + from + "_" + to + ".pdf", MediaType.APPLICATION_PDF_VALUE);
     }
 
     private static ResponseEntity<byte[]> file(byte[] body, String name, String type) {
