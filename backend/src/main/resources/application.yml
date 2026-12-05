@@ -74,6 +74,16 @@ app:
       api-key: ${PAYOS_API_KEY:}
       checksum-key: ${PAYOS_CHECKSUM_KEY:}
       endpoint: ${PAYOS_ENDPOINT:https://api-merchant.payos.vn}
+  # Giới hạn tần suất theo IP (Bucket4j). backend: memory | redis (GĐ2)
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    backend: ${RATE_LIMIT_BACKEND:memory}
+    trusted-proxies: 127.0.0.1,0:0:0:0:0:0:0:1
+    rules:
+      - { name: login, method: POST, path: /api/v1/auth/login, capacity: 10, period: 1m }
+      - { name: register, method: POST, path: /api/v1/auth/register, capacity: 5, period: 10m }
+      - { name: orders, method: POST, path: /api/v1/orders, capacity: 10, period: 1m }
+      - { name: checkout, method: POST, path: "/api/v1/payments/*/checkout", capacity: 10, period: 1m }
   # n8n: để trống thì không gửi gì
   n8n:
     webhook-url: ${N8N_WEBHOOK_URL:}

@@ -5,6 +5,9 @@ app:
     email: admin@test.local
     password: admin-password-123
   upload-dir: target/test-uploads
+  # mọi test gọi từ 127.0.0.1 nên dùng chung bucket; RateLimitIntegrationTest bật riêng
+  rate-limit:
+    enabled: false
 spring:
   flyway:
     locations: classpath:db/migration,classpath:db/seed
