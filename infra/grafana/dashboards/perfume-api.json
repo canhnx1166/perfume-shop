@@ -243,7 +243,8 @@
         {
           "refId": "A",
           "expr": "histogram_quantile(0.95, sum by (le, uri) (rate(http_server_requests_seconds_bucket{application=\"perfume-api\",instance_name=~\"$instance\",uri!~\"/actuator.*\"}[5m])))",
-          "legendFormat": "{{uri}}"
+          "legendFormat": "{{uri}}",
+          "exemplar": true
         }
       ]
     },
@@ -728,6 +729,91 @@
         "mode": "markdown",
         "content": "**Lưu lượng**: Request/giây (theo endpoint). **Độ trễ**: p95 = 95% request nhanh hơn mức này. **Lỗi**: 4xx do khách (404, 400, 401), 429 do rate limit, 5xx do server. **JVM**: heap tăng mãi = rò rỉ; GC dày = nhiều rác; luồng tăng = treo/khóa. **DB**: pending > 0 = hết kết nối, web treo. **Circuit breaker**: 1 = trạng thái đang có (open = cổng thanh toán bị ngắt).\n\nGiả lập sự cố: chạy backend với profile `dev,chaos` rồi dùng trang admin **Giả lập sự cố** hoặc `scripts\\chaos-demo.cmd` (xem README)."
       }
+    },
+    {
+      "type": "logs",
+      "title": "Log WARN / ERROR của backend (Loki)",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 66,
+        "w": 24,
+        "h": 10
+      },
+      "description": "Log JSON của backend (profile dev ghi backend/logs/*.json, Alloy đẩy vào Loki). Mở một dòng, bấm nút Tempo cạnh traceId để xem trace của request đó.",
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{job=\"perfume-api\", instance_name=~\"$instance\", level=~\"WARN|ERROR\"}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Số dòng log theo mức (Loki)",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 76,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (level) (count_over_time({job=\"perfume-api\", instance_name=~\"$instance\"}[1m]))",
+          "legendFormat": "{{level}}"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Trace chậm hơn 1 giây (Tempo)",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 76,
+        "w": 12,
+        "h": 8
+      },
+      "description": "Cần backend bật OTEL_TRACES_ENABLED=true. Bấm Trace ID để xem request chậm ở đâu (controller, truy vấn SQL, gọi cổng thanh toán).",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{ resource.service.name = \"perfume-api\" && duration > 1s }",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ]
     }
   ]
 }

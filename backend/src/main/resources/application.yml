@@ -181,6 +181,18 @@ spring:
     import: optional:file:../.env[.properties],optional:file:./.env[.properties]
   flyway:
     locations: classpath:db/migration,classpath:db/seed
+# dev: ngoài console còn ghi log JSON (logstash, có traceId/spanId) ra backend/logs để Alloy đẩy vào Loki.
+# Không chạy Loki/Alloy thì file chỉ nằm đó (xoay vòng 10 MB x 3). Đặt LOG_FILE= để tắt.
+logging:
+  file:
+    name: ${LOG_FILE:logs/perfume-api-${server.port:8080}.json}
+  structured:
+    format:
+      file: logstash
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 3
 app:
   jwt:
     secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}

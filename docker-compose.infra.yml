@@ -6,6 +6,8 @@
 #   MinIO API     127.0.0.1:9000   console http://localhost:9001 (ảnh sản phẩm)
 #   Prometheus    http://localhost:9090
 #   Grafana       http://localhost:3002 (3000/3001 là web Next.js)
+#   Loki          127.0.0.1:3100   (log backend, Alloy đọc backend/logs/*.json)
+#   Tempo         127.0.0.1:3200, OTLP 127.0.0.1:4318 (trace, khi backend bật OTEL_TRACES_ENABLED=true)
 name: perfume-infra
 
 services:
@@ -37,7 +39,8 @@ services:
 
   prometheus:
     image: prom/prometheus:latest
-    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d"]
+    # exemplar-storage: lưu traceId kèm điểm đo (histogram) để từ biểu đồ Grafana mở thẳng trace trong Tempo
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d", "--enable-feature=exemplar-storage"]
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
@@ -64,6 +67,34 @@ services:
     ports: ["127.0.0.1:3002:3000"]
     restart: unless-stopped
 
+  # Log và trace (dev). Không có chúng thì Grafana vẫn chạy, chỉ thiếu ô log/trace.
+  loki:
+    image: grafana/loki:3.5.0
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    volumes: [loki-data:/loki]
+    ports: ["127.0.0.1:3100:3100"]
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:latest
+    depends_on: [loki]
+    command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./infra/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - ./backend/logs:/logs/backend:ro   # backend chạy với thư mục làm việc backend/ (IntelliJ, mvn)
+      - alloy-data:/var/lib/alloy/data
+    restart: unless-stopped
+
+  tempo:
+    image: grafana/tempo:2.8.2
+    user: "0"          # dev: ghi vào volume không cần chown
+    command: ["-config.file=/etc/tempo.yml"]
+    volumes:
+      - ./infra/tempo/tempo.yml:/etc/tempo.yml:ro
+      - tempo-data:/var/tempo
+    ports: ["127.0.0.1:3200:3200", "127.0.0.1:4318:4318"]
+    restart: unless-stopped
+
   # Chỉ dùng khi giả lập sự cố (docker compose -f docker-compose.infra.yml --profile chaos up -d payment-stub):
   # backend chạy PAYMENT_PROVIDER=payos, PAYOS_ENDPOINT=http://localhost:9099 -> adapter PayOS thật + circuit breaker thật.
   # Đổi trạng thái bằng scripts/chaos-demo.ps1: ok | error (HTTP 500) | dừng container (không kết nối được).
@@ -83,3 +114,6 @@ volumes:
   minio-data: {}
   prometheus-data: {}
   grafana-data: {}
+  loki-data: {}
+  alloy-data: {}
+  tempo-data: {}

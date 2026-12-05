@@ -7,3 +7,39 @@ datasources:
     url: http://prometheus:9090
     isDefault: true
     editable: false
+    jsonData:
+      # điểm exemplar trên biểu đồ độ trễ -> mở trace trong Tempo
+      exemplarTraceIdDestinations:
+        - name: trace_id
+          datasourceUid: tempo
+  # Log backend (Alloy đọc backend/logs/*.json). Không chạy Loki thì chỉ các ô log báo lỗi kết nối.
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+    jsonData:
+      # traceId trong dòng log -> mở trace trong Tempo
+      derivedFields:
+        - name: traceId
+          matcherRegex: '"traceId":"(\w+)"'
+          url: '$${__value.raw}'
+          datasourceUid: tempo
+  # Trace (backend gửi OTLP khi OTEL_TRACES_ENABLED=true)
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    editable: false
+    jsonData:
+      # từ một span -> log cùng traceId trong Loki
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: '-1m'
+        spanEndTimeShift: '1m'
+        customQuery: true
+        query: '{job="perfume-api"} |= "$${__trace.traceId}"'
+      nodeGraph:
+        enabled: true

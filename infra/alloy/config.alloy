@@ -1,0 +1,44 @@
+// Alloy (dev): đọc log JSON (định dạng logstash) của backend trong backend/logs và đẩy vào Loki.
+// Backend profile dev tự ghi file logs/perfume-api-<cổng>.json (xem application.yml).
+local.file_match "backend" {
+  path_targets = [{"__path__" = "/logs/**/*.json", "job" = "perfume-api"}]
+  sync_period  = "5s"
+}
+
+loki.source.file "backend" {
+  targets    = local.file_match.backend.targets
+  forward_to = [loki.process.backend.receiver]
+  file_watch {
+    min_poll_frequency = "1s"
+    max_poll_frequency = "2s"
+  }
+}
+
+loki.process "backend" {
+  stage.json {
+    expressions = { level = "level", ts = "\"@timestamp\"", traceId = "traceId" }
+  }
+  stage.timestamp {
+    source = "ts"
+    format = "RFC3339Nano"
+  }
+  // tên file perfume-api-8080.json -> instance_name="api-8080" (giống nhãn Prometheus)
+  stage.regex {
+    source     = "filename"
+    expression = `perfume-api-(?P<port>\d+)\.json$`
+  }
+  stage.template {
+    source   = "instance_name"
+    template = "api-{{ .port }}"
+  }
+  stage.labels {
+    values = { level = "", instance_name = "" }
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

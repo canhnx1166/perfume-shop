@@ -6,3 +6,7 @@
 uploads/
 *.log
 
+
+# Log JSON cho Loki (dev) và heap dump chẩn đoán
+backend/logs/
+docs/diag/*.hprof
