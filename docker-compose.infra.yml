@@ -1,0 +1,75 @@
+# Hạ tầng phụ trợ khi chạy backend trong IntelliJ / mvn (PostgreSQL dùng bản cài trên máy hoặc docker-compose.db.yml).
+#   1) Tạo .env từ .env.example (scripts/gen-env.ps1 sinh mật khẩu ngẫu nhiên)
+#   2) docker compose -f docker-compose.infra.yml up -d
+# Mọi cổng chỉ mở trên 127.0.0.1 (không lộ ra mạng LAN).
+#   Redis         127.0.0.1:6379   (cache, rate limit)
+#   MinIO API     127.0.0.1:9000   console http://localhost:9001 (ảnh sản phẩm)
+#   Prometheus    http://localhost:9090
+#   Grafana       http://localhost:3002 (3000/3001 là web Next.js)
+name: perfume-infra
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Đặt REDIS_PASSWORD trong .env}", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    restart: unless-stopped
+
+  # MinIO không còn phát hành image Docker chính thức (từ cuối 2025 chỉ phát hành mã nguồn),
+  # nên dùng bản build của Chainguard (cgr.dev/chainguard/minio, dựng từ mã nguồn MinIO, cập nhật thường xuyên).
+  # Bucket ảnh do backend tự tạo khi khởi động (MinioStorageService) nên không cần container mc.
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-perfume-admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Đặt MINIO_ROOT_PASSWORD trong .env}
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: [minio-data:/data]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d"]
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    configs:
+      - source: metrics_password
+        target: /etc/prometheus/metrics_password
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:9090:9090"]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    depends_on: [prometheus]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Đặt GRAFANA_ADMIN_PASSWORD trong .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:3002:3000"]
+    restart: unless-stopped
+
+configs:
+  metrics_password:
+    content: ${METRICS_PASSWORD:?Đặt METRICS_PASSWORD trong .env}
+
+volumes:
+  redis-data: {}
+  minio-data: {}
+  prometheus-data: {}
+  grafana-data: {}

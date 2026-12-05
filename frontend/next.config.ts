@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const API_URL = process.env.API_URL ?? "http://localhost:8080";
+// Ảnh upload khi backend dùng STORAGE_TYPE=s3 (MinIO, bucket đọc công khai)
+const MEDIA_URL = process.env.MEDIA_URL ?? "http://localhost:9000/perfume-images";
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -11,6 +13,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/api/v1/:path*", destination: `${API_URL}/api/v1/:path*` },
       { source: "/uploads/:path*", destination: `${API_URL}/uploads/:path*` },
+      { source: "/media/:path*", destination: `${MEDIA_URL}/:path*` },
     ];
   },
 };

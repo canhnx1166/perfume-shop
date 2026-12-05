@@ -1,5 +1,7 @@
 package vn.shop.perfume.shared;
 
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -12,7 +14,17 @@ import org.springframework.context.annotation.Configuration;
 @ConditionalOnProperty(name = "app.rate-limit.enabled", havingValue = "true", matchIfMissing = true)
 class RateLimitConfig {
 
-    /** Mặc định trong bộ nhớ; GĐ2 thay bằng bean Redis khi app.rate-limit.backend=redis. */
+    /** RATE_LIMIT_BACKEND=redis: dùng chung giữa các instance (tự quay về bộ nhớ khi Redis tắt). */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnProperty(name = "app.rate-limit.backend", havingValue = "redis")
+    RedisRateLimiter redisRateLimiter(@Value("${spring.data.redis.host:localhost}") String host,
+                                      @Value("${spring.data.redis.port:6379}") int port,
+                                      @Value("${spring.data.redis.password:}") String password,
+                                      @Value("${spring.data.redis.timeout:500ms}") Duration timeout) {
+        return new RedisRateLimiter(host, port, password, timeout);
+    }
+
+    /** Mặc định: bucket trong bộ nhớ của từng instance. */
     @Bean
     @ConditionalOnMissingBean(RateLimiter.class)
     RateLimiter inMemoryRateLimiter() { return new InMemoryRateLimiter(); }

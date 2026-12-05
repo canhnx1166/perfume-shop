@@ -22,6 +22,19 @@ spring:
     multipart:
       max-file-size: 5MB
       max-request-size: 6MB
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      # ngắn để Redis tắt không làm treo request (cache lỗi = đọc DB, rate limit lỗi = dùng bộ nhớ)
+      timeout: 500ms
+      connect-timeout: 500ms
+      repositories:
+        enabled: false
+  # caffeine (mặc định, trong bộ nhớ) | redis
+  cache:
+    type: ${CACHE_TYPE:caffeine}
   modulith:
     events:
       # bảng event_publication tạo bằng Flyway V4, không để Modulith tự tạo
@@ -44,6 +57,15 @@ app:
     allowed-origins: ${CORS_ORIGINS:http://localhost:3000}
   # Thư mục lưu ảnh upload từ trang quản trị (phục vụ tại /uploads/**)
   upload-dir: ${UPLOAD_DIR:uploads}
+  # local (ổ đĩa) | s3 (MinIO). Ảnh S3 có URL /media/... (Next.js chuyển tiếp sang bucket)
+  storage:
+    type: ${STORAGE_TYPE:local}
+    s3:
+      endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+      access-key: ${MINIO_ROOT_USER:perfume-admin}
+      secret-key: ${MINIO_ROOT_PASSWORD:}
+      bucket: ${MINIO_BUCKET:perfume-images}
+      public-url: ${MEDIA_PUBLIC_URL:/media}
   shipping:
     flat-fee: 30000
     free-threshold: 1000000
@@ -122,6 +144,10 @@ management:
     health:
       probes:
         enabled: true
+  health:
+    # Redis là tùy chọn (có fallback) nên không để Redis tắt làm /actuator/health báo DOWN
+    redis:
+      enabled: ${REDIS_HEALTH_ENABLED:false}
   metrics:
     tags:
       application: ${spring.application.name}
@@ -147,9 +173,12 @@ springdoc:
 
 ---
 spring:
+  # dev: đọc thêm .env ở gốc dự án (mật khẩu Redis/MinIO/METRICS do scripts/gen-env.ps1 sinh).
+  # Biến môi trường của IntelliJ/terminal vẫn ưu tiên hơn file này.
   config:
     activate:
       on-profile: dev
+    import: optional:file:../.env[.properties],optional:file:./.env[.properties]
   flyway:
     locations: classpath:db/migration,classpath:db/seed
 app:

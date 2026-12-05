@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Backend chạy trên máy (IntelliJ cổng 8080, bản thứ hai cổng 8081). /actuator/prometheus cần Basic auth
+  # bằng METRICS_USER/METRICS_PASSWORD (đặt cùng giá trị cho backend), hoặc request đến từ localhost.
+  - job_name: perfume-api
+    metrics_path: /actuator/prometheus
+    basic_auth:
+      username: prometheus
+      password_file: /etc/prometheus/metrics_password
+    static_configs:
+      - targets: ["host.docker.internal:8080"]
+        labels: { instance_name: "api-8080" }
+      - targets: ["host.docker.internal:8081"]
+        labels: { instance_name: "api-8081" }
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
