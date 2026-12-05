@@ -345,7 +345,7 @@ class ShopApiIntegrationTest extends AbstractIntegrationTest {
         Res fs = call("POST", "/api/v1/admin/flash-sales", Map.of("name", "Test", "startsAt", "2030-01-01T00:00:00Z",
                 "endsAt", "2030-01-02T00:00:00Z", "items", List.of(Map.of("sku", "LELABO-SANTAL33-EDP-10", "salePrice", 500000, "quota", 3))), admin());
         assertThat(fs.status()).isEqualTo(201);
-        Res cp = call("POST", "/api/v1/admin/coupons", Map.of("code", "T" + System.nanoTime() % 100000, "type", "FIXED", "value", 20000), admin());
+        Res cp = call("POST", "/api/v1/admin/coupons", Map.of("code", "T" + Long.toString(System.nanoTime(), 36).toUpperCase(), "type", "FIXED", "value", 20000), admin());
         assertThat(cp.status()).isEqualTo(201);
     }
 

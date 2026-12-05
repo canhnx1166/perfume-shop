@@ -10,6 +10,9 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -17,6 +20,7 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
@@ -50,8 +54,24 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/orders/*").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "STAFF")
                 .anyRequest().authenticated())
-            .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwtAuthConverter())));
+            .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwtAuthConverter()))
+                    .authenticationEntryPoint((req, res, ex) -> problem(res, HttpStatus.UNAUTHORIZED, "Chưa xác thực", "Token không hợp lệ hoặc đã hết hạn")))
+            // 401/403 cũng trả ProblemDetail (RFC 9457) giống mọi lỗi khác của API
+            .exceptionHandling(e -> e
+                    .authenticationEntryPoint((req, res, ex) -> problem(res, HttpStatus.UNAUTHORIZED, "Chưa xác thực", "Cần đăng nhập"))
+                    .accessDeniedHandler((req, res, ex) -> problem(res, HttpStatus.FORBIDDEN, "Không có quyền", "Tài khoản không có quyền thực hiện thao tác này")));
         return http.build();
+    }
+
+    private static final JsonMapper PROBLEM_JSON = JsonMapper.builder().build();
+
+    private static void problem(jakarta.servlet.http.HttpServletResponse res, HttpStatus status, String title, String detail) throws java.io.IOException {
+        var pd = new java.util.LinkedHashMap<String, Object>();
+        pd.put("type", "about:blank"); pd.put("title", title); pd.put("status", status.value()); pd.put("detail", detail);
+        res.setStatus(status.value());
+        res.setCharacterEncoding("UTF-8");
+        res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        res.getWriter().write(PROBLEM_JSON.writeValueAsString(pd));
     }
 
     private JwtAuthenticationConverter jwtAuthConverter() {
@@ -78,7 +98,9 @@ class SecurityConfig {
 
     @Bean
     JwtDecoder jwtDecoder(JwtProperties p) {
-        return NimbusJwtDecoder.withSecretKey(key(p)).macAlgorithm(MacAlgorithm.HS256).build();
+        NimbusJwtDecoder d = NimbusJwtDecoder.withSecretKey(key(p)).macAlgorithm(MacAlgorithm.HS256).build();
+        d.setJwtValidator(JwtValidators.createDefaultWithIssuer(p.issuer()));   // hạn token + đúng issuer
+        return d;
     }
 
     @Bean
