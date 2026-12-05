@@ -37,13 +37,15 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 class SecurityConfig {
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, MetricsAccess metricsAccess) throws Exception {
         http.csrf(c -> c.disable())   // API stateless dùng Bearer token, không dùng cookie phiên
             .cors(c -> {})
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                // metrics: localhost, ADMIN, hoặc Prometheus trong Docker dùng Basic auth (METRICS_USER/METRICS_PASSWORD)
+                .requestMatchers("/actuator/**").access(metricsAccess)
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/brands", "/api/v1/categories", "/api/v1/banners",
