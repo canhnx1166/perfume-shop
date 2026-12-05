@@ -24,28 +24,31 @@ public class CatalogAdminService {
     private final ProductVariantRepository variants;
     private final JdbcClient jdbc;
     private final AuditLogger audit;
+    private final CatalogMapper mapper;
 
     CatalogAdminService(BrandRepository brands, CategoryRepository categories, FragranceNoteRepository notes,
-                        ProductRepository products, ProductVariantRepository variants, JdbcClient jdbc, AuditLogger audit) {
+                        ProductRepository products, ProductVariantRepository variants, JdbcClient jdbc, AuditLogger audit,
+                        CatalogMapper mapper) {
         this.brands = brands; this.categories = categories; this.notes = notes;
         this.products = products; this.variants = variants; this.jdbc = jdbc; this.audit = audit;
+        this.mapper = mapper;
     }
 
     // ---------- Brand ----------
     @Transactional(readOnly = true)
-    public List<BrandDto> listBrands() { return brands.findAllByOrderByNameAsc().stream().map(BrandDto::of).toList(); }
+    public List<BrandDto> listBrands() { return brands.findAllByOrderByNameAsc().stream().map(mapper::toDto).toList(); }
 
     public BrandDto createBrand(BrandRequest r) {
         Brand b = brands.save(new Brand(r.name(), slugOr(r.slug(), r.name()), r.country(), r.logoUrl()));
         audit.log("CREATE", "brand", b.getId(), null);
-        return BrandDto.of(b);
+        return mapper.toDto(b);
     }
 
     public BrandDto updateBrand(Long id, BrandRequest r) {
         Brand b = brands.findById(id).orElseThrow(() -> ApiException.notFound("Thương hiệu " + id));
         b.update(r.name(), slugOr(r.slug(), r.name()), r.country(), r.logoUrl());
         audit.log("UPDATE", "brand", id, null);
-        return BrandDto.of(b);
+        return mapper.toDto(b);
     }
 
     public void deleteBrand(Long id) {
@@ -60,7 +63,7 @@ public class CatalogAdminService {
         checkParent(id, r.parentId());
         c.update(r.parentId(), r.name(), slugOr(r.slug(), r.name()));
         audit.log("UPDATE", "category", id, null);
-        return CategoryDto.of(c);
+        return mapper.toDto(c);
     }
 
     public void deleteCategory(Long id) {
@@ -81,20 +84,20 @@ public class CatalogAdminService {
     }
 
     @Transactional(readOnly = true)
-    public List<CategoryDto> listCategories() { return categories.findAllByOrderByNameAsc().stream().map(CategoryDto::of).toList(); }
+    public List<CategoryDto> listCategories() { return categories.findAllByOrderByNameAsc().stream().map(mapper::toDto).toList(); }
 
     public CategoryDto createCategory(CategoryRequest r) {
         checkParent(null, r.parentId());
         Category c = categories.save(new Category(r.parentId(), r.name(), slugOr(r.slug(), r.name())));
         audit.log("CREATE", "category", c.getId(), null);
-        return CategoryDto.of(c);
+        return mapper.toDto(c);
     }
 
     @Transactional(readOnly = true)
-    public List<NoteDto> listNotes() { return notes.findAllByOrderByNameAsc().stream().map(NoteDto::of).toList(); }
+    public List<NoteDto> listNotes() { return notes.findAllByOrderByNameAsc().stream().map(mapper::toDto).toList(); }
 
     public NoteDto createNote(NoteRequest r) {
-        return NoteDto.of(notes.save(new FragranceNote(r.name(), Slugs.toSlug(r.name()))));
+        return mapper.toDto(notes.save(new FragranceNote(r.name(), Slugs.toSlug(r.name()))));
     }
 
     // ---------- Product ----------
@@ -102,11 +105,11 @@ public class CatalogAdminService {
     public PageResponse<AdminProductView> listProducts(String q, ProductStatus status, int page, int size) {
         var p = products.adminSearch(q == null ? "" : q.trim(), status, PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100),
                 Sort.by(Sort.Direction.DESC, "id")));
-        return PageResponse.from(p, AdminProductView::of);
+        return PageResponse.from(p, mapper::toAdminView);
     }
 
     @Transactional(readOnly = true)
-    public AdminProductView getProduct(Long id) { return AdminProductView.of(load(id)); }
+    public AdminProductView getProduct(Long id) { return mapper.toAdminView(load(id)); }
 
     public AdminProductView createProduct(ProductRequest r) {
         Brand brand = brands.findById(r.brandId()).orElseThrow(() -> ApiException.notFound("Thương hiệu " + r.brandId()));
@@ -120,7 +123,7 @@ public class CatalogAdminService {
         }
         Product saved = products.saveAndFlush(p);
         audit.log("CREATE", "product", saved.getId(), null);
-        return AdminProductView.of(saved);
+        return mapper.toAdminView(saved);
     }
 
     /** Cập nhật thông tin (không gồm biến thể). Đổi slug sẽ ghi slug_redirects để phục vụ 301. */
@@ -144,7 +147,7 @@ public class CatalogAdminService {
         }
         products.flush();
         audit.log("UPDATE", "product", id, null);
-        return AdminProductView.of(p);
+        return mapper.toAdminView(p);
     }
 
     public AdminProductView changeStatus(Long id, ProductStatus status) {
@@ -154,7 +157,7 @@ public class CatalogAdminService {
         }
         p.changeStatus(status);
         audit.log("STATUS_" + status, "product", id, null);
-        return AdminProductView.of(p);
+        return mapper.toAdminView(p);
     }
 
     /** Xóa hẳn sản phẩm. Chỉ cho phép khi chưa phát sinh đơn hàng, nhập kho hay flash sale; nếu đã có thì chỉ được Ẩn. */
@@ -181,7 +184,7 @@ public class CatalogAdminService {
                 v.compareAtPrice(), v.costPrice() == null ? 0 : v.costPrice(), v.lowStockThreshold() == null ? 3 : v.lowStockThreshold());
         products.saveAndFlush(p);
         audit.log("CREATE", "variant", created.getId(), null);
-        return AdminVariantView.of(created);
+        return mapper.toAdminView(created);
     }
 
     public AdminVariantView updateVariant(Long variantId, VariantRequest v) {
@@ -190,7 +193,7 @@ public class CatalogAdminService {
                 v.lowStockThreshold() == null ? pv.getLowStockThreshold() : v.lowStockThreshold());
         variants.flush();
         audit.log("UPDATE", "variant", variantId, null);
-        return AdminVariantView.of(pv);
+        return mapper.toAdminView(pv);
     }
 
     /** Không xóa cứng vì order_items tham chiếu tới; chỉ ngừng bán. */

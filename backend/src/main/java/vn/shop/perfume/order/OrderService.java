@@ -43,15 +43,17 @@ public class OrderService {
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final ApplicationEventPublisher events;
+    private final OrderMapper mapper;
     private final SecureRandom random = new SecureRandom();
 
     OrderService(OrderRepository orders, VariantLookup variants, InventoryService inventory, PromotionService promotions,
                  CartService carts, ShippingProperties shipping, JsonMapper json, JdbcClient jdbc,
-                 PlatformTransactionManager txm, ApplicationEventPublisher events) {
+                 PlatformTransactionManager txm, ApplicationEventPublisher events, OrderMapper mapper) {
         this.orders = orders; this.variants = variants; this.inventory = inventory; this.promotions = promotions;
         this.carts = carts; this.shipping = shipping; this.json = json; this.jdbc = jdbc;
         this.tx = new TransactionTemplate(txm);
         this.events = events;
+        this.mapper = mapper;
     }
 
     public record PlaceResult(OrderView order, boolean replayed) {}
@@ -285,12 +287,7 @@ public class OrderService {
                 SELECT to_status, note, created_at FROM order_status_history WHERE order_id = :o ORDER BY id
                 """).param("o", o.getId()).query((rs, i) -> new StatusEvent(OrderStatus.valueOf(rs.getString(1)),
                 rs.getString(2), rs.getTimestamp(3).toInstant())).list();
-        return new OrderView(o.getCode(), o.getStatus(), o.getPaymentMethod(), o.getPaymentStatus(), o.getCustomerName(),
-                o.getCustomerPhone(), o.getCustomerEmail(), addr, o.getNote(),
-                o.getItems().stream().map(i -> new OrderItemView(i.getSkuSnapshot(), i.getProductNameSnapshot(),
-                        i.getUnitPrice(), i.getListPrice(), i.getQty(), i.lineTotal())).toList(),
-                o.getSubtotal(), o.getDiscount(), o.getCouponCode(), o.getShippingFee(), o.getTotal(),
-                o.getCancelReason(), o.getCreatedAt(), o.getPaidAt(), hist);
+        return mapper.toView(o, addr, hist);
     }
 
     private String newCode() {

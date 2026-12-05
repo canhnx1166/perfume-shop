@@ -10,17 +10,11 @@ public final class CatalogDtos {
     private CatalogDtos() {}
 
     // ---------- Public read models ----------
-    public record BrandDto(Long id, String name, String slug, String country, String logoUrl) {
-        static BrandDto of(Brand b) { return new BrandDto(b.getId(), b.getName(), b.getSlug(), b.getCountry(), b.getLogoUrl()); }
-    }
+    public record BrandDto(Long id, String name, String slug, String country, String logoUrl) {}
 
-    public record CategoryDto(Long id, Long parentId, String name, String slug) {
-        static CategoryDto of(Category c) { return new CategoryDto(c.getId(), c.getParentId(), c.getName(), c.getSlug()); }
-    }
+    public record CategoryDto(Long id, Long parentId, String name, String slug) {}
 
-    public record NoteDto(Long id, String name, String slug) {
-        static NoteDto of(FragranceNote n) { return new NoteDto(n.getId(), n.getName(), n.getSlug()); }
-    }
+    public record NoteDto(Long id, String name, String slug) {}
 
     /** minPrice/maxPrice là giá đang bán (đã tính flash sale); listMinPrice là giá gốc thấp nhất để gạch ngang. */
     public record ProductSummary(Long id, String slug, String name, String brandName, String brandSlug,
@@ -87,27 +81,11 @@ public final class CatalogDtos {
 
     public record AdminVariantView(Long id, String sku, int volumeMl, VariantType type, long price, Long compareAtPrice,
                                    long costPrice, int stockQty, int reservedQty, int lowStockThreshold,
-                                   boolean active, long version) {
-        static AdminVariantView of(ProductVariant v) {
-            return new AdminVariantView(v.getId(), v.getSku(), v.getVolumeMl(), v.getType(), v.getPrice(),
-                    v.getCompareAtPrice(), v.getCostPrice(), v.getStockQty(), v.getReservedQty(),
-                    v.getLowStockThreshold(), v.isActive(), v.getVersion());
-        }
-    }
+                                   boolean active, long version) {}
 
     public record AdminProductView(Long id, String slug, String name, BrandDto brand, Long categoryId,
                                    Concentration concentration, Gender gender, Integer launchYear, String perfumer,
                                    String description, ProductStatus status, String seoTitle, String seoDescription,
                                    long version, Instant updatedAt,
-                                   List<AdminVariantView> variants, List<NoteRef> notes, List<ImageRequest> images) {
-        static AdminProductView of(Product p) {
-            return new AdminProductView(p.getId(), p.getSlug(), p.getName(), BrandDto.of(p.getBrand()), p.getCategoryId(),
-                    p.getConcentration(), p.getGender(), p.getLaunchYear(), p.getPerfumer(), p.getDescription(),
-                    p.getStatus(), p.getSeoTitle(), p.getSeoDescription(), p.getVersion(), p.getUpdatedAt(),
-                    p.getVariants().stream().map(AdminVariantView::of).toList(),
-                    p.getNotes().stream().map(n -> new NoteRef(n.getNoteId(), n.getLayer())).toList(),
-                    p.getImages().stream().map(i -> new ImageRequest(i.getVariantId(), i.getUrl(), i.getAltText(),
-                            i.getWidth(), i.getHeight())).toList());
-        }
-    }
+                                   List<AdminVariantView> variants, List<NoteRef> notes, List<ImageRequest> images) {}
 }
