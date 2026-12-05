@@ -1,0 +1,9 @@
+﻿21260:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:        205709       36052536  [B (java.base@21.0.7)
+   2:          1440        6973248  [C (java.base@21.0.7)
+   3:        186572        4477728  java.lang.String (java.base@21.0.7)
+   4:         33883        3995880  java.lang.Class (java.base@21.0.7)
+   5:         47444        3420352  [Ljava.lang.Object; (java.base@21.0.7)
+   6:        106158        3397056  java.util.concurrent.ConcurrentHashMap$Node (java.base@21.0.7)

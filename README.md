@@ -259,6 +259,18 @@ Hoặc bật/tắt từng sự cố trong trang admin **Hệ thống (dev) → G
 Kết quả một lần chạy thật (05/12/2026, dữ liệu Prometheus mà Grafana hiển thị): `docs/chaos-1-luu-luong-loi.png`,
 `docs/chaos-2-do-tre.png`, `docs/chaos-3-jvm.png`, `docs/chaos-4-database.png`, `docs/chaos-5-thanh-toan.png`.
 
+**Phân tích sâu từng lỗi:** [docs/BAO-CAO-SU-CO.md](docs/BAO-CAO-SU-CO.md) — mỗi sự cố theo 4 bước Phát hiện → Khoanh
+vùng → Nguyên nhân gốc → Khắc phục, kèm PromQL, thread dump, `pg_stat_activity`, histogram heap và đường giữ tham chiếu.
+
+### Log, trace và cảnh báo trong Grafana (dev)
+
+`docker-compose.infra.yml` có thêm **Loki** (log), **Alloy** (đọc `backend/logs/*.json` đẩy vào Loki) và **Tempo**
+(trace, OTLP cổng 4318). Profile `dev` của backend tự ghi log JSON có `traceId`; trace cần `OTEL_TRACES_ENABLED=true`
+(cấu hình IntelliJ dev đã có, lấy mẫu 100%). Grafana đã nối sẵn: dòng log → trace (Tempo) → log của span; chấm exemplar
+trên biểu đồ p95 → trace. 6 cảnh báo (backend down, 5xx > 5%, p95 > 1 s, chờ kết nối DB, circuit breaker mở, heap > 85%)
+ở **Alerting → Alert rules**, chỉ hiển thị trong Grafana, không gửi ra ngoài. Không chạy Loki/Tempo thì backend vẫn chạy
+bình thường, chỉ các ô log/trace trống.
+
 ## Chạy song song trên cổng khác (8081 / 3001)
 
 Cách này để chạy một bản thứ hai mà không đụng bản ở 8080/3000:

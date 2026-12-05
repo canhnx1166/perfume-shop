@@ -1,0 +1,15 @@
+﻿21260:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:        205882      476385176  [B (java.base@21.0.7)
+   2:          3502      441748008  [Ljdk.internal.vm.FillerElement; (java.base@21.0.7)
+   3:          1435        6939728  [C (java.base@21.0.7)
+   4:        186320        4471680  java.lang.String (java.base@21.0.7)
+   5:         33876        3995112  java.lang.Class (java.base@21.0.7)
+   6:        106298        3401536  java.util.concurrent.ConcurrentHashMap$Node (java.base@21.0.7)
+   7:         47099        3399664  [Ljava.lang.Object; (java.base@21.0.7)
+   8:         84185        2693920  org.antlr.v4.runtime.atn.ATNConfig
+   9:         83789        2681248  java.util.HashMap$Node (java.base@21.0.7)
+  10:         33516        2428880  [I (java.base@21.0.7)
+  11:         20499        1803912  java.lang.reflect.Method (java.base@21.0.7)
+  12:         16402        1661640  [Ljava.util.HashMap$Node; (java.base@21.0.7)

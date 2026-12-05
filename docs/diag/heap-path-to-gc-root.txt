@@ -1,0 +1,6 @@
+Mảng byte[1048576]: 480 cái, tổng 503,316,480 byte (480 MB)
+Mức 1 – được giữ bởi: {[Ljava.lang.Object;=1}
+Mức 2 – được giữ bởi: {java.util.ArrayList (trường elementData)=1}
+Mức 3 – được giữ bởi: {java.util.Collections$SynchronizedRandomAccessList (trường list)=1}
+Mức 4 – được giữ bởi: {java.util.Collections$SynchronizedRandomAccessList (trường mutex)=1, vn.shop.perfume.chaos.ChaosService (trường leak)=1}
+Mức 5 – được giữ bởi: {java.util.Collections$SynchronizedRandomAccessList (trường mutex)=1, java.util.concurrent.ConcurrentHashMap$Node (trường val)=1, vn.shop.perfume.chaos.ChaosConfig$$SpringCGLIB$$0 (trường chaos)=1, vn.shop.perfume.chaos.ChaosController (trường chaos)=1, vn.shop.perfume.chaos.ChaosService (trường leak)=1, vn.shop.perfume.chaos.ChaosService$$Lambda+0x0000016909f56230 (trường arg$1)=1, vn.shop.perfume.chaos.ChaosService$$Lambda+0x0000016909f56878 (trường arg$1)=1, vn.shop.perfume.chaos.ChaosService$$Lambda+0x0000016909f56a90 (trường arg$1)=1, vn.shop.perfume.chaos.ChaosService$$Lambda+0x0000016909f56ca8 (trường arg$1)=1, vn.shop.perfume.chaos.ChaosService$$Lambda+0x0000016909f56ec0 (trường arg$1)=1}

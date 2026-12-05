@@ -1,0 +1,42 @@
+rps tổng 21:58:20 {'{}': 19.9111}
+rps tổng 22:00:20 {'{}': 19.6222}
+rps tổng 22:12:00 {'{}': 0.0}
+p95 /products/{slug} 21:58:20 {'{}': 0.0143}
+p95 /products/{slug} 22:00:20 {'{}': 3.0492}
+p95 /products/{slug} 22:01:40 {'{}': 0.0083}
+p95 /orders/quote 21:58:20 {'{}': 0.035}
+p95 /orders/quote 22:00:20 {'{}': 2.9528}
+tỉ lệ 5xx 21:58:20 {'{}': 0.0}
+tỉ lệ 5xx 22:01:30 {'{}': 0.1512}
+tỉ lệ 5xx 22:02:50 {'{}': 0.0}
+5xx theo uri 22:01:30 {'{"status": "500", "uri": "/api/v1/products"}': 2.8, '{"status": "500", "uri": "/api/v1/orders"}': 0.1333, '{"status": "500", "uri": "/api/v1/orders/{code}"}': 0.0, '{"status": "500", "uri": "/api/v1/products/{slug}"}': 0.0, '{"status": "500", "uri": "/api/v1/products/{slug}/related"}': 0.0, '{"status": "500", "uri": "/api/v1/auth/login"}': 0.0, '{"status": "500", "uri": "/api/v1/orders/quote"}': 0.0, '{"status": "500", "uri": "/api/v1/flash-sales/current"}': 0.0, '{"status": "502", "uri": "/api/v1/payments/{code}/checkout"}': 0.0}
+429/s 21:58:20 {'{}': 0.6222}
+429 theo uri 21:58:20 {'{"uri": "UNKNOWN"}': 0.6222}
+4xx theo status 21:58:20 {'{"status": "401"}': 0.9111, '{"status": "404"}': 1.1778, '{"status": "400"}': 0.2889, '{"status": "429"}': 0.6222, '{"status": "409"}': 0.0}
+heap MB 21:58:20 {'{}': 209.9101}
+heap MB 22:02:50 {'{}': 154.4338}
+heap MB 22:04:15 {'{}': 1373.1247}
+heap MB 22:04:40 {'{}': 124.9585}
+GC lần/phút 21:58:20 {'{}': 1.3333}
+GC lần/phút 22:02:50 {'{}': 25.3339}
+GC giây dừng/phút 21:58:20 {'{}': 0.0053}
+GC giây dừng/phút 22:02:50 {'{}': 0.0587}
+p95 báo cáo 22:02:50 {'{"uri": "/api/v1/admin/reports/revenue.xlsx"}': 0.0335, '{"uri": "/api/v1/admin/reports/revenue.pdf"}': 0.0286}
+threads 22:04:30 {'{"__name__": "jvm_threads_live_threads", "application": "perfume-api", "instance": "host.docker.internal:8080", "instance_name": "api-8080", "job": "perfume-api"}': 48.0}
+threads 22:05:20 {'{"__name__": "jvm_threads_live_threads", "application": "perfume-api", "instance": "host.docker.internal:8080", "instance_name": "api-8080", "job": "perfume-api"}': 346.0}
+threads 22:05:50 {'{"__name__": "jvm_threads_live_threads", "application": "perfume-api", "instance": "host.docker.internal:8080", "instance_name": "api-8080", "job": "perfume-api"}': 46.0}
+hikari active 21:58:20 {'{"__name__": "hikaricp_connections_active", "application": "perfume-api", "instance": "host.docker.internal:8080", "instance_name": "api-8080", "job": "perfume-api", "pool": "HikariPool-1"}': 0.0}
+hikari active 22:06:20 {'{"__name__": "hikaricp_connections_active", "application": "perfume-api", "instance": "host.docker.internal:8080", "instance_name": "api-8080", "job": "perfume-api", "pool": "HikariPool-1"}': 10.0}
+hikari pending max 21:58:20 {'{"application": "perfume-api", "instance": "host.docker.internal:8080", "instance_name": "api-8080", "job": "perfume-api", "pool": "HikariPool-1"}': 0.0}
+hikari pending max 22:06:40 {'{"application": "perfume-api", "instance": "host.docker.internal:8080", "instance_name": "api-8080", "job": "perfume-api", "pool": "HikariPool-1"}': 281.0}
+hikari timeout/phút 22:07:00 {'{}': 139.4299}
+hikari acquire p95 (s) 21:58:20 {'{}': 0.0019}
+hikari acquire p95 (s) 22:06:40 {'{}': 30.0154}
+CB state 22:06:40 {'{"__name__": "resilience4j_circuitbreaker_state", "application": "perfume-api", "instance": "host.docker.internal:8080", "instance_name": "api-8080", "job": "perfume-api", "name": "payment", "state": "closed"}': 1.0}
+CB state 22:07:30 {'{"__name__": "resilience4j_circuitbreaker_state", "application": "perfume-api", "instance": "host.docker.internal:8080", "instance_name": "api-8080", "job": "perfume-api", "name": "payment", "state": "open"}': 1.0}
+CB state 22:08:20 {'{"__name__": "resilience4j_circuitbreaker_state", "application": "perfume-api", "instance": "host.docker.internal:8080", "instance_name": "api-8080", "job": "perfume-api", "name": "payment", "state": "half_open"}': 1.0}
+CB state 22:09:30 {'{"__name__": "resilience4j_circuitbreaker_state", "application": "perfume-api", "instance": "host.docker.internal:8080", "instance_name": "api-8080", "job": "perfume-api", "name": "payment", "state": "half_open"}': 1.0}
+CB failure rate 22:06:40 {'{"__name__": "resilience4j_circuitbreaker_failure_rate", "application": "perfume-api", "instance": "host.docker.internal:8080", "instance_name": "api-8080", "job": "perfume-api", "name": "payment"}': 0.0}
+CB failure rate 22:07:30 {'{"__name__": "resilience4j_circuitbreaker_failure_rate", "application": "perfume-api", "instance": "host.docker.internal:8080", "instance_name": "api-8080", "job": "perfume-api", "name": "payment"}': 50.0}
+CB not permitted /phút 22:10:00 {'{}': 7.6364}
+checkout theo status 22:10:00 {'{"status": "200"}': 8.7273, '{"status": "502"}': 15.2728}

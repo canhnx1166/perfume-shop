@@ -1,0 +1,9 @@
+﻿21260:
+ num     #instances         #bytes  class name (module)
+-------------------------------------------------------
+   1:        206220      539377864  [B (java.base@21.0.7)
+   2:          2283      504187280  [Ljdk.internal.vm.FillerElement; (java.base@21.0.7)
+   3:          1440        6973248  [C (java.base@21.0.7)
+   4:        186603        4478472  java.lang.String (java.base@21.0.7)
+   5:         33883        3995880  java.lang.Class (java.base@21.0.7)
+   6:         47443        3420320  [Ljava.lang.Object; (java.base@21.0.7)

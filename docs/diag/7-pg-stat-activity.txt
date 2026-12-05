@@ -1,0 +1,25 @@
+  pid  | state  | wait_event_type | wait_event |    duration     |                                 query                                  
+-------+--------+-----------------+------------+-----------------+------------------------------------------------------------------------
+  1588 | idle   | Client          | ClientRead | 00:01:53.17841  | 
+  1860 | idle   | Client          | ClientRead | 00:01:31.909993 | 
+ 26664 | idle   | Client          | ClientRead | 00:01:25.245895 | 
+ 20636 | idle   | Client          | ClientRead | 00:01:21.84629  | 
+  4612 | idle   | Client          | ClientRead | 00:01:13.299574 | 
+ 27836 | idle   | Client          | ClientRead | 00:00:54.224952 | 
+ 19028 | active | Timeout         | PgSleep    | 00:00:30.595337 | SELECT pg_sleep(45)
+  8356 | active | Timeout         | PgSleep    | 00:00:30.595285 | SELECT pg_sleep(45)
+ 19764 | active | Timeout         | PgSleep    | 00:00:30.595251 | SELECT pg_sleep(45)
+ 25264 | active | Timeout         | PgSleep    | 00:00:30.595241 | SELECT pg_sleep(45)
+ 15036 | active | Timeout         | PgSleep    | 00:00:30.594838 | SELECT pg_sleep(45)
+ 10256 | active | Timeout         | PgSleep    | 00:00:30.594552 | SELECT pg_sleep(45)
+ 26396 | active | Timeout         | PgSleep    | 00:00:30.594451 | SELECT pg_sleep(45)
+ 28664 | active | Timeout         | PgSleep    | 00:00:30.594451 | SELECT pg_sleep(45)
+ 18644 | active | Timeout         | PgSleep    | 00:00:30.594182 | SELECT pg_sleep(45)
+  2752 | active | Timeout         | PgSleep    | 00:00:30.594167 | SELECT pg_sleep(45)
+ 18236 | idle   | Client          | ClientRead | 00:00:24.132055 | 
+ 24784 | idle   | Client          | ClientRead | 00:00:14.048403 | 
+ 24720 | idle   | Client          | ClientRead | 00:00:04.014403 | 
+  9464 | idle   | Client          | ClientRead | 00:00:01.307359 | SET application_name = 'PostgreSQL JDBC Driver'
+ 17496 | active |                 |            | 00:00:00        | SELECT pid, state, wait_event_type, wait_event, now()-query_start AS d
+(21 rows)
+
