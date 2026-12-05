@@ -13,6 +13,7 @@ import java.util.Set;
 import org.springframework.http.MediaType;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.filter.ServerHttpObservationFilter;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -46,6 +47,8 @@ class RateLimitFilter extends OncePerRequestFilter {
             RateLimiter.Result r = limiter.tryConsume("rl:" + rule.name() + ":" + clientIp(req), configs.get(rule.name()));
             res.setHeader("X-RateLimit-Remaining", String.valueOf(r.remaining()));
             if (!r.allowed()) {
+                // filter chạy trước Spring MVC: gắn route cho observation để metric có uri thật thay vì "UNKNOWN"
+                ServerHttpObservationFilter.findObservationContext(req).ifPresent(c -> c.setPathPattern(rule.metricUri()));
                 res.setStatus(429);
                 res.setHeader("Retry-After", String.valueOf(r.retryAfterSeconds()));
                 res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);

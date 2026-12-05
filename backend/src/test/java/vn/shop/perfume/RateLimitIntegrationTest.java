@@ -38,5 +38,12 @@ class RateLimitIntegrationTest extends AbstractIntegrationTest {
         assertThat(blocked.body()).contains("\"status\":429", "Quá nhiều yêu cầu");
 
         assertThat(login("198.51.100.7").statusCode()).as("IP khác vẫn được").isNotEqualTo(429);
+
+        // metric của request bị chặn mang đúng route (Grafana biết API nào bị rate limit), không phải uri="UNKNOWN"
+        String metrics = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/prometheus")).build(),
+                HttpResponse.BodyHandlers.ofString()).body();
+        assertThat(metrics.lines().filter(l -> l.startsWith("http_server_requests_seconds_count") && l.contains("status=\"429\"")))
+                .isNotEmpty()
+                .allMatch(l -> l.contains("uri=\"/api/v1/auth/login\""));
     }
 }
