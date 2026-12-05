@@ -184,12 +184,53 @@ public class OrderService {
     /** Khách tra cứu: phải khớp SĐT (hoặc là chủ đơn đã đăng nhập) để không lộ thông tin qua mã đơn. */
     @Transactional(readOnly = true)
     public OrderView lookup(String code, String phone) {
+        return toView(findOwned(code, phone));
+    }
+
+    /** Đơn của người gọi: chủ tài khoản, hoặc khách vãng lai đưa đúng SĐT. Sai thì 404 (không lộ đơn tồn tại). */
+    private Order findOwned(String code, String phone) {
         Order o = orders.findByCode(code.toUpperCase()).orElseThrow(() -> ApiException.notFound("Đơn " + code));
         boolean owner = o.getUserId() != null && CurrentUser.id().map(o.getUserId()::equals).orElse(false);
         if (!owner && (phone == null || !PromotionService.normalizePhone(phone).equals(PromotionService.normalizePhone(o.getCustomerPhone())))) {
             throw ApiException.notFound("Đơn " + code);
         }
-        return toView(o);
+        return o;
+    }
+
+    // ---------- Thanh toán online (module payment gọi vào) ----------
+
+    /** Thông tin tối thiểu để tạo phiên thanh toán: id số (PayOS cần orderCode dạng số), mã đơn, số tiền. */
+    public record PaymentTarget(long id, String code, long amount) {}
+
+    @Transactional(readOnly = true)
+    public PaymentTarget paymentTarget(String code, String phone) {
+        Order o = findOwned(code, phone);
+        if (o.getStatus() == OrderStatus.CANCELLED) throw ApiException.conflict("Đơn " + o.getCode() + " đã hủy");
+        if (o.getPaymentStatus() != PaymentStatus.UNPAID) throw ApiException.conflict("Đơn " + o.getCode() + " đã thanh toán");
+        return new PaymentTarget(o.getId(), o.getCode(), o.getTotal());
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<String> codeOf(long orderId) {
+        return orders.findById(orderId).map(Order::getCode);
+    }
+
+    /**
+     * Cổng thanh toán báo đã nhận tiền (callback ĐÃ kiểm chữ ký). Idempotent: gọi lại lần 2 trả false.
+     * Số tiền phải khớp tổng đơn; đơn PENDING_PAYMENT chuyển sang CONFIRMED.
+     */
+    @Transactional
+    public boolean markPaid(String code, long amount, String provider, String providerRef) {
+        Order o = orders.lockByCode(code).orElseThrow(() -> ApiException.notFound("Đơn " + code));
+        if (o.getPaymentStatus() == PaymentStatus.PAID) return false;
+        if (o.getStatus() == OrderStatus.CANCELLED) throw ApiException.conflict("Đơn " + code + " đã hủy, cần hoàn tiền thủ công");
+        if (amount != o.getTotal()) throw ApiException.unprocessable("Số tiền " + amount + " không khớp tổng đơn " + o.getTotal());
+        o.markPaid();
+        String note = "Đã thanh toán qua " + provider + (providerRef == null ? "" : " (mã GD " + providerRef + ")");
+        if (o.getStatus() == OrderStatus.PENDING_PAYMENT) applyTransition(o, OrderStatus.CONFIRMED, note, provider);
+        else history(o.getId(), o.getStatus(), o.getStatus(), note, provider);
+        events.publishEvent(new OrderEvents.OrderPaid(o.getCode(), amount, provider, providerRef));
+        return true;
     }
 
     @Transactional(readOnly = true)

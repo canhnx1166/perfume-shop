@@ -53,6 +53,50 @@ app:
     auto-cancel:
       enabled: ${ORDER_AUTO_CANCEL:false}
       interval: PT5M
+  # Thanh toán online: mặc định none (chỉ COD). Khóa sandbox/thật CHỈ đặt qua biến môi trường.
+  payment:
+    provider: ${PAYMENT_PROVIDER:none}
+    return-url: ${PAYMENT_RETURN_URL:http://localhost:3000/thanh-toan/ket-qua}
+    connect-timeout: 3s
+    read-timeout: 10s
+    vnpay:
+      tmn-code: ${VNPAY_TMN_CODE:}
+      hash-secret: ${VNPAY_HASH_SECRET:}
+      pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+    momo:
+      partner-code: ${MOMO_PARTNER_CODE:}
+      access-key: ${MOMO_ACCESS_KEY:}
+      secret-key: ${MOMO_SECRET_KEY:}
+      endpoint: ${MOMO_ENDPOINT:https://test-payment.momo.vn}
+      ipn-url: ${MOMO_IPN_URL:http://localhost:8080/api/v1/payments/momo/ipn}
+    payos:
+      client-id: ${PAYOS_CLIENT_ID:}
+      api-key: ${PAYOS_API_KEY:}
+      checksum-key: ${PAYOS_CHECKSUM_KEY:}
+      endpoint: ${PAYOS_ENDPOINT:https://api-merchant.payos.vn}
+  # n8n: để trống thì không gửi gì
+  n8n:
+    webhook-url: ${N8N_WEBHOOK_URL:}
+    secret: ${N8N_WEBHOOK_SECRET:}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      payment:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+      n8n:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 60s
+  retry:
+    instances:
+      n8n:
+        max-attempts: 3
+        wait-duration: 500ms
 
 management:
   endpoints:

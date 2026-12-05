@@ -19,5 +19,8 @@ public final class OrderEvents {
     public record OrderCancelled(String code, String reason, String by) {}
 
     /** Đơn đổi trạng thái (xác nhận, giao, đã giao...). */
+    /** Cổng thanh toán online xác nhận đã nhận tiền. */
+    public record OrderPaid(String code, long amount, String provider, String providerRef) {}
+
     public record OrderStatusChanged(String code, OrderStatus from, OrderStatus to) {}
 }

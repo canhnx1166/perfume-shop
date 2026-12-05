@@ -50,6 +50,8 @@ class SecurityConfig {
                         "/api/v1/flash-sales/**", "/api/v1/coupons",
                         "/api/v1/notes", "/api/v1/seo/**").permitAll()
                 .requestMatchers("/api/v1/cart/**").permitAll()
+                // thanh toán: checkout tự kiểm SĐT/chủ đơn, callback/IPN tự kiểm chữ ký của cổng
+                .requestMatchers("/api/v1/payments/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/orders", "/api/v1/orders/quote").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/orders/*").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "STAFF")

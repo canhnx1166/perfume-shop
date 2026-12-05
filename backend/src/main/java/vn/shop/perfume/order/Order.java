@@ -74,6 +74,12 @@ public class Order {
         }
     }
 
+    void markPaid() {
+        this.paymentStatus = PaymentStatus.PAID;
+        this.paidAt = Instant.now();
+        this.updatedAt = paidAt;
+    }
+
     void cancel(String reason) { moveTo(OrderStatus.CANCELLED); this.cancelReason = reason; }
 
     public Long getId() { return id; }
