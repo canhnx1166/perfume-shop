@@ -56,7 +56,7 @@ phân quyền, xoay vòng refresh token, đặt đơn idempotent, **100 request 
 | Đặt đơn COD | `Idempotency-Key` bắt buộc; giữ kho bằng `UPDATE ... WHERE stock_qty - reserved_qty >= :q`; xuất kho thật khi chuyển SHIPPING; hủy trả kho; COD tự thành PAID khi DELIVERED; khách tra cứu đơn cần mã + SĐT |
 | Lỗi | ProblemDetail (RFC 9457), ví dụ hết hàng trả 409 kèm `sku` |
 | Frontend | Trang chủ lọc/tìm (SSR), trang sản phẩm `/nuoc-hoa/{brand}/{slug}` với metadata, canonical, Open Graph, JSON-LD Product + BreadcrumbList (không có aggregateRating giả), giỏ hàng, thanh toán COD, tra cứu đơn, `sitemap.xml`, `robots.txt`; trang lọc đặt `noindex` + canonical |
-| Hạ tầng | docker-compose (postgres, api, web; redis/minio/n8n để sẵn ở profile `later`), Dockerfile 2 tầng, GitHub Actions CI (`docs/github-ci.yml`: chép vào `.github/workflows/ci.yml` khi đưa lên GitHub) |
+| Hạ tầng | docker-compose (postgres, api, web), `docker-compose.infra.yml` (redis, minio, prometheus, grafana — xem mục Hạ tầng Docker), Dockerfile 2 tầng, GitHub Actions CI (`docs/github-ci.yml`: chép vào `.github/workflows/ci.yml` khi đưa lên GitHub) |
 
 ## Bản nâng cấp "trải nghiệm kiểu sàn TMĐT" (1 người bán)
 
@@ -143,25 +143,80 @@ Phong cách tối giản, nhiều khoảng trắng: nền ngà, chữ nâu espre
 1. **Pháp nhân**: chưa giả định. Chỉ COD nên chưa cần cổng thanh toán/Zalo OA.
 2. **Bán chiết**: CÓ – biến thể `DECANT` có SKU/tồn kho riêng. *Chưa* mô hình "1 chai full chiết thành N ống"; hiện nhập kho ống chiết như một SKU độc lập.
 3. **Giao hàng**: tự giao, phí đồng giá 30.000đ, miễn phí từ 1.000.000đ (`app.shipping` trong `application.yml`).
-4. **Khối lượng**: giả định < 1.000 SKU, < 100 đơn/ngày → chưa cần Redis/CDN.
+4. **Khối lượng**: giả định < 1.000 SKU, < 100 đơn/ngày → Redis/MinIO là tùy chọn (có fallback), chưa cần CDN.
 5. **Nội dung**: mô tả demo là câu ngắn tự viết để test, phải thay bằng nội dung thật trước go-live.
 
 ## Khác với kịch bản (cố ý)
 
 - **Spring Boot 4.2.0** thay vì 4.1.2: 4.2.0 đã là bản ổn định mới nhất trên Maven Central lúc tạo dự án.
-- **Giỏ hàng lưu Postgres**, không phải Redis: bớt 1 dịch vụ phải vận hành khi lượng truy cập còn nhỏ.
-- **Ảnh nhập bằng URL**, chưa upload MinIO + resize WebP.
+- **Giỏ hàng khách vãng lai vẫn lưu Postgres, không chuyển sang Redis** (có chủ ý, kể cả khi đã có Redis):
+  `sp_cleanup_expired_carts` (job ShedLock 3h sáng) dọn theo bảng `carts`; giỏ dùng chung transaction với kiểm tra
+  tồn kho/đặt đơn; Redis ở đây cấu hình là bộ nhớ đệm có thể tắt, mất dữ liệu Redis không được làm mất giỏ của khách.
+- **Ảnh không chuyển sang WebP**: Thumbnailator/ImageIO không ghi được WebP nếu không thêm thư viện native; ảnh được
+  resize 160/600/1200 px, JPEG 0.85 (PNG nếu có nền trong suốt). Ảnh WebP/GIF upload lên được lưu nguyên.
 
 ## Chưa làm (các sprint sau)
 
-- Upload ảnh MinIO + Thumbnailator, xóa EXIF (Sprint 1 còn thiếu)
-- Cổng thanh toán VNPay/MoMo/PayOS + IPN (Sprint 3)
-- Outbox Spring Modulith → webhook n8n ký HMAC, workflow Telegram/Gmail (Sprint 3–4). Hiện sự kiện sắp hết hàng chỉ ghi log.
-- Xuất Excel, materialized view cho báo cáo lớn (đã có dashboard cơ bản)
-- Rate limit (Bucket4j), Redis cache, ShedLock, 2FA admin, Prometheus/Grafana
+- Workflow n8n mẫu (Telegram/Gmail) — backend đã gửi webhook `order.placed/paid/cancelled`, chỉ cần dựng workflow
+- Materialized view cho báo cáo lớn
+- 2FA admin; token đăng nhập đang lưu ở localStorage (rủi ro XSS), trước go-live nên chuyển refresh token sang cookie HttpOnly
 - Chat người bán, nhiều người bán (multi-vendor), ví/xu, mini-game: không làm vì shop chỉ có 1 người bán
-- Token đăng nhập đang lưu ở localStorage (rủi ro XSS). Trước khi go-live nên chuyển refresh token sang cookie HttpOnly
 - ISR revalidate theo webhook khi admin sửa sản phẩm (hiện revalidate theo thời gian: 5 phút)
+
+## Công nghệ đã tích hợp
+
+| Công nghệ | Dùng để làm gì | Ở đâu / bật thế nào |
+|---|---|---|
+| Spring Security + OAuth2 Resource Server (JWT) | Đăng nhập, phân quyền ADMIN/STAFF/CUSTOMER; 401/403 trả ProblemDetail | `auth/SecurityConfig` |
+| Spring Cache (Caffeine / Redis) | Cache brand, danh mục, nốt hương (1h), chi tiết sản phẩm (30s), dashboard/báo cáo (2 phút); xóa sau commit khi admin sửa | `shared/CacheConfig`, `CACHE_TYPE=caffeine\|redis` |
+| Bucket4j (bộ nhớ / Redis) | Giới hạn theo IP: login 10/phút, đăng ký 5/10 phút, đặt đơn 10/phút, tạo thanh toán 10/phút → 429 + `Retry-After` | `shared/RateLimitFilter`, `RATE_LIMIT_BACKEND=memory\|redis` |
+| Spring Modulith Event Publication Registry | Outbox: sự kiện đơn hàng/kho lưu bảng `event_publication`, gửi lại sau khi khởi động lại | `@ApplicationModuleListener` ở `reporting`, `inventory`, `integration` |
+| ShedLock (JDBC) | Job chỉ chạy trên 1 instance: dọn giỏ, hủy đơn quá hạn thanh toán, làm mới cache dashboard | bảng `shedlock` |
+| RestClient / HTTP Interface | VNPay (ký HMAC-SHA512), MoMo, PayOS (HMAC-SHA256), webhook n8n | `payment/*Gateway`, `integration/N8nOrderWebhook`; `PAYMENT_PROVIDER=none` mặc định |
+| Resilience4j | Circuit breaker `payment`, `n8n` + retry `n8n` | `resilience4j.*` trong `application.yml` |
+| springdoc-openapi | Swagger UI `/swagger-ui.html`, `/v3/api-docs` | |
+| ProblemDetail (RFC 9457) | Mọi lỗi trả `application/problem+json` có `title/status/detail/instance` | `shared/GlobalExceptionHandler` |
+| MapStruct | Entity → DTO cho catalog, đơn hàng (lỗi build nếu quên map field) | `catalog/CatalogMapper`, `order/OrderMapper` |
+| MinIO (S3) + Thumbnailator | Upload ảnh → 3 cỡ 160/600/1200; lưu MinIO, MinIO tắt thì lưu ổ đĩa | `catalog/S3StorageService`, `STORAGE_TYPE=local\|s3` |
+| Apache POI, OpenPDF | Xuất báo cáo doanh thu Excel/PDF (font tiếng Việt) trên dashboard | `reporting/RevenueReportExporter` |
+| Actuator, Micrometer, Prometheus, Grafana | `/actuator/prometheus` (localhost, ADMIN hoặc Basic `prometheus`), dashboard Grafana dựng sẵn | `auth/MetricsAccess`, `infra/` |
+| OpenTelemetry (Micrometer Tracing) | traceId/spanId trong log; gửi span OTLP khi `OTEL_TRACES_ENABLED=true` | `management.tracing.*` |
+| JUnit 5, Mockito, Testcontainers, Modulith test, RestAssured | Test tích hợp với Postgres 17/Redis/MinIO thật, kịch bản module, hợp đồng API | `backend/src/test` |
+
+## Hạ tầng Docker (Redis, MinIO, Prometheus, Grafana)
+
+`docker-compose.infra.yml` dựng các dịch vụ phụ trợ dùng image chính thức, **mọi cổng chỉ mở trên 127.0.0.1**.
+Postgres và backend vẫn chạy như cũ (cài trên Windows / IntelliJ).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\gen-env.ps1   # tạo .env, mật khẩu ngẫu nhiên (không ghi đè .env có sẵn)
+docker compose -f docker-compose.infra.yml up -d
+```
+
+| Dịch vụ | Địa chỉ | Ghi chú |
+|---|---|---|
+| Redis 7 | `localhost:6379` | mật khẩu `REDIS_PASSWORD` |
+| MinIO | API `localhost:9000`, console http://localhost:9001 | `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`; bucket `perfume-images` do backend tự tạo (đọc công khai chỉ GetObject) |
+| Prometheus | http://localhost:9090 | đọc `host.docker.internal:8080` và `:8081` `/actuator/prometheus` bằng Basic `prometheus:METRICS_PASSWORD` |
+| Grafana | http://localhost:3002 | `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`; datasource Prometheus + dashboard **Perfume API** dựng sẵn |
+
+Backend profile `dev` tự đọc `../.env` (biến môi trường của IntelliJ/terminal vẫn ưu tiên), nên khi `.env` có
+`CACHE_TYPE=redis`, `RATE_LIMIT_BACKEND=redis`, `STORAGE_TYPE=s3` thì backend dùng Redis/MinIO.
+
+**Tắt container thì app vẫn chạy:**
+- Redis tắt: cache lỗi chỉ ghi log và đọc thẳng DB (timeout 500 ms); rate limit tạm dùng bucket trong bộ nhớ, thử lại Redis sau 30 giây.
+  Health Redis không tính vào `/actuator/health` (`REDIS_HEALTH_ENABLED=true` để bật).
+- MinIO tắt: ảnh upload được lưu tạm vào `uploads/` (URL `/uploads/...`).
+- Ảnh cũ trên ổ đĩa (`/uploads/...`) vẫn đọc được bình thường; ảnh mới trên MinIO có URL `/media/...`,
+  Next.js chuyển tiếp sang `MEDIA_URL` (mặc định `http://localhost:9000/perfume-images`).
+- Không đặt các biến trên thì backend chạy y như trước (Caffeine, bộ nhớ, ổ đĩa), không cần Docker.
+
+Lưu ý:
+- **Image MinIO**: dùng `cgr.dev/chainguard/minio` vì MinIO đã ngừng phát hành image `minio/minio` công khai trên Docker Hub/Quay.
+- **Rate limit sau proxy**: IP lấy từ `X-Forwarded-For` chỉ khi request đến từ proxy tin cậy (`app.rate-limit.trusted-proxies`,
+  mặc định 127.0.0.1). Khi deploy sau Nginx/Cloudflare phải thêm IP proxy vào danh sách, nếu không mọi khách dùng chung 1 bucket.
+- **Dung lượng Docker**: ổ đĩa ảo của Docker Desktop đặt ở `D:\DockerDesktopWSL` (Settings → Resources → Disk image location).
+- Test: `InfraContainersIntegrationTest` tự dựng Redis + MinIO bằng Testcontainers (bỏ qua nếu máy không có Docker).
 
 ## Chạy song song trên cổng khác (8081 / 3001)
 
