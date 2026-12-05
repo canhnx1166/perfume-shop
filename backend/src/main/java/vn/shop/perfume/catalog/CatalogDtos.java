@@ -2,6 +2,7 @@ package vn.shop.perfume.catalog;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import java.io.Serializable;
 import java.time.Instant;
 import java.util.List;
 
@@ -10,11 +11,11 @@ public final class CatalogDtos {
     private CatalogDtos() {}
 
     // ---------- Public read models ----------
-    public record BrandDto(Long id, String name, String slug, String country, String logoUrl) {}
+    public record BrandDto(Long id, String name, String slug, String country, String logoUrl) implements Serializable {}
 
-    public record CategoryDto(Long id, Long parentId, String name, String slug) {}
+    public record CategoryDto(Long id, Long parentId, String name, String slug) implements Serializable {}
 
-    public record NoteDto(Long id, String name, String slug) {}
+    public record NoteDto(Long id, String name, String slug) implements Serializable {}
 
     /** minPrice/maxPrice là giá đang bán (đã tính flash sale); listMinPrice là giá gốc thấp nhất để gạch ngang. */
     public record ProductSummary(Long id, String slug, String name, String brandName, String brandSlug,
@@ -25,17 +26,17 @@ public final class CatalogDtos {
     public record Suggestion(String type, String label, String slug, String brandSlug) {}
 
     public record VariantView(String sku, int volumeMl, VariantType type, long price, Long compareAtPrice,
-                              int available, Long flashPrice, Instant flashEndsAt, Integer flashRemaining) {}
+                              int available, Long flashPrice, Instant flashEndsAt, Integer flashRemaining) implements Serializable {}
 
-    public record NoteView(String name, String slug, NoteLayer layer) {}
+    public record NoteView(String name, String slug, NoteLayer layer) implements Serializable {}
 
-    public record ImageView(String url, String altText, Integer width, Integer height) {}
+    public record ImageView(String url, String altText, Integer width, Integer height) implements Serializable {}
 
     public record ProductDetail(String slug, String name, BrandDto brand, Concentration concentration, Gender gender,
                                 Integer launchYear, String perfumer, String description,
                                 String seoTitle, String seoDescription, Instant updatedAt,
                                 List<VariantView> variants, List<NoteView> notes, List<ImageView> images,
-                                int soldCount, Double ratingAvg, int ratingCount, String categoryName, String categorySlug) {}
+                                int soldCount, Double ratingAvg, int ratingCount, String categoryName, String categorySlug) implements Serializable {}
 
     public record SitemapEntry(String type, String path, Instant updatedAt) {}
 

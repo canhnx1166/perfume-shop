@@ -6,7 +6,9 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import vn.shop.perfume.shared.CacheNames;
 import org.springframework.transaction.annotation.Transactional;
 import vn.shop.perfume.catalog.CatalogDtos.*;
 import vn.shop.perfume.shared.ApiException;
@@ -161,10 +163,12 @@ public class CatalogQueryService {
     }
 
     /** Kết quả tra slug: hoặc chi tiết, hoặc slug mới cần redirect 301. */
-    public sealed interface SlugLookup permits Found, Moved {}
+    public sealed interface SlugLookup extends java.io.Serializable permits Found, Moved {}
     public record Found(ProductDetail detail) implements SlugLookup {}
     public record Moved(String newSlug) implements SlugLookup {}
 
+    /** Cache 30 giây (CacheConfig): tồn kho/flash sale hiển thị có thể trễ tối đa 30s; đặt hàng vẫn kiểm kho thật. */
+    @Cacheable(cacheNames = CacheNames.PRODUCT_DETAIL, key = "#slug")
     public SlugLookup findBySlug(String slug) {
         List<Map<String, Object>> rows = jdbc.sql("""
                 SELECT p.id, p.slug, p.name, p.concentration, p.gender, p.launch_year, p.perfumer, p.description,

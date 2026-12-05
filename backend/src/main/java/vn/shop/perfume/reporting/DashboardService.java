@@ -1,10 +1,14 @@
 package vn.shop.perfume.reporting;
 
+import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import vn.shop.perfume.shared.CacheNames;
 import org.springframework.transaction.annotation.Transactional;
 import vn.shop.perfume.shared.ApiException;
 
@@ -22,14 +26,21 @@ public class DashboardService {
     DashboardService(JdbcClient jdbc) { this.jdbc = jdbc; }
 
     public record Summary(long revenueToday, long ordersToday, long grossProfitToday, long pendingOrders,
-                          long lowStockVariants, long revenue30d, long orders30d, long customers) {}
-    public record DayPoint(LocalDate day, long revenue, long orders, long grossProfit) {}
-    public record TopProduct(String name, String sku, long qty, long revenue) {}
+                          long lowStockVariants, long revenue30d, long orders30d, long customers) implements Serializable {}
+    public record DayPoint(LocalDate day, long revenue, long orders, long grossProfit) implements Serializable {}
+    public record TopProduct(String name, String sku, long qty, long revenue) implements Serializable {}
     public record LowStock(String sku, String productName, int volumeMl, int stockQty, int reservedQty, int threshold) {}
 
     static LocalDate today() { return LocalDate.now(VN); }
 
-    public Summary summary() {
+    /** Cache 2 phút; ReportCacheRefresher làm mới định kỳ nên trang Tổng quan luôn mở nhanh. */
+    @Cacheable(cacheNames = CacheNames.DASHBOARD, key = "'summary'")
+    public Summary summary() { return computeSummary(); }
+
+    @CachePut(cacheNames = CacheNames.DASHBOARD, key = "'summary'")
+    public Summary refreshSummary() { return computeSummary(); }
+
+    private Summary computeSummary() {
         LocalDate today = today();
         DayPoint t = revenue(today, today).getFirst();
         var last30 = revenue(today.minusDays(29), today);
@@ -41,6 +52,7 @@ public class DashboardService {
     }
 
     /** Doanh thu từng ngày trong [from, to] (gồm cả ngày không có đơn). */
+    @Cacheable(cacheNames = CacheNames.REPORTS, key = "'rev:' + #from + ':' + #to")
     public List<DayPoint> revenue(LocalDate from, LocalDate to) {
         if (from.isAfter(to)) throw ApiException.badRequest("Ngày bắt đầu phải trước ngày kết thúc");
         if (from.plusDays(366).isBefore(to)) throw ApiException.badRequest("Tối đa 366 ngày");
@@ -60,6 +72,7 @@ public class DashboardService {
         return topProducts(today.minusDays(Math.clamp(days, 1, 365) - 1L), today, limit);
     }
 
+    @Cacheable(cacheNames = CacheNames.REPORTS, key = "'top:' + #from + ':' + #to + ':' + #limit")
     public List<TopProduct> topProducts(LocalDate from, LocalDate to, int limit) {
         return jdbc.sql("SELECT product_name, sku, qty, revenue FROM fn_top_products(:f, :t, :l)")
                 .param("f", from).param("t", to).param("l", Math.clamp(limit, 1, 50))

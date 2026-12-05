@@ -6,7 +6,10 @@ import java.util.Set;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import vn.shop.perfume.shared.CacheNames;
 import org.springframework.transaction.annotation.Transactional;
 import vn.shop.perfume.catalog.CatalogDtos.*;
 import vn.shop.perfume.shared.ApiException;
@@ -36,14 +39,17 @@ public class CatalogAdminService {
 
     // ---------- Brand ----------
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheNames.BRANDS, key = "'all'")
     public List<BrandDto> listBrands() { return brands.findAllByOrderByNameAsc().stream().map(mapper::toDto).toList(); }
 
+    @CacheEvict(cacheNames = {CacheNames.BRANDS, CacheNames.PRODUCT_DETAIL}, allEntries = true)
     public BrandDto createBrand(BrandRequest r) {
         Brand b = brands.save(new Brand(r.name(), slugOr(r.slug(), r.name()), r.country(), r.logoUrl()));
         audit.log("CREATE", "brand", b.getId(), null);
         return mapper.toDto(b);
     }
 
+    @CacheEvict(cacheNames = {CacheNames.BRANDS, CacheNames.PRODUCT_DETAIL}, allEntries = true)
     public BrandDto updateBrand(Long id, BrandRequest r) {
         Brand b = brands.findById(id).orElseThrow(() -> ApiException.notFound("Thương hiệu " + id));
         b.update(r.name(), slugOr(r.slug(), r.name()), r.country(), r.logoUrl());
@@ -51,6 +57,7 @@ public class CatalogAdminService {
         return mapper.toDto(b);
     }
 
+    @CacheEvict(cacheNames = {CacheNames.BRANDS, CacheNames.PRODUCT_DETAIL}, allEntries = true)
     public void deleteBrand(Long id) {
         if (products.existsByBrandId(id)) throw ApiException.conflict("Thương hiệu đang có sản phẩm, không thể xóa");
         brands.deleteById(id);
@@ -58,6 +65,7 @@ public class CatalogAdminService {
     }
 
     // ---------- Category / Note ----------
+    @CacheEvict(cacheNames = {CacheNames.CATEGORIES, CacheNames.PRODUCT_DETAIL}, allEntries = true)
     public CategoryDto updateCategory(Long id, CategoryRequest r) {
         Category c = categories.findById(id).orElseThrow(() -> ApiException.notFound("Danh mục " + id));
         checkParent(id, r.parentId());
@@ -66,6 +74,7 @@ public class CatalogAdminService {
         return mapper.toDto(c);
     }
 
+    @CacheEvict(cacheNames = {CacheNames.CATEGORIES, CacheNames.PRODUCT_DETAIL}, allEntries = true)
     public void deleteCategory(Long id) {
         if (!categories.existsById(id)) throw ApiException.notFound("Danh mục " + id);
         if (products.existsByCategoryId(id)) throw ApiException.conflict("Danh mục đang có sản phẩm, không thể xóa");
@@ -84,8 +93,10 @@ public class CatalogAdminService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheNames.CATEGORIES, key = "'all'")
     public List<CategoryDto> listCategories() { return categories.findAllByOrderByNameAsc().stream().map(mapper::toDto).toList(); }
 
+    @CacheEvict(cacheNames = {CacheNames.CATEGORIES, CacheNames.PRODUCT_DETAIL}, allEntries = true)
     public CategoryDto createCategory(CategoryRequest r) {
         checkParent(null, r.parentId());
         Category c = categories.save(new Category(r.parentId(), r.name(), slugOr(r.slug(), r.name())));
@@ -94,8 +105,10 @@ public class CatalogAdminService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheNames.NOTES, key = "'all'")
     public List<NoteDto> listNotes() { return notes.findAllByOrderByNameAsc().stream().map(mapper::toDto).toList(); }
 
+    @CacheEvict(cacheNames = CacheNames.NOTES, allEntries = true)
     public NoteDto createNote(NoteRequest r) {
         return mapper.toDto(notes.save(new FragranceNote(r.name(), Slugs.toSlug(r.name()))));
     }
@@ -111,6 +124,7 @@ public class CatalogAdminService {
     @Transactional(readOnly = true)
     public AdminProductView getProduct(Long id) { return mapper.toAdminView(load(id)); }
 
+    @CacheEvict(cacheNames = CacheNames.PRODUCT_DETAIL, allEntries = true)
     public AdminProductView createProduct(ProductRequest r) {
         Brand brand = brands.findById(r.brandId()).orElseThrow(() -> ApiException.notFound("Thương hiệu " + r.brandId()));
         String slug = uniqueProductSlug(r.slug(), brand.getName() + " " + r.name() + " " + r.concentration());
@@ -127,6 +141,7 @@ public class CatalogAdminService {
     }
 
     /** Cập nhật thông tin (không gồm biến thể). Đổi slug sẽ ghi slug_redirects để phục vụ 301. */
+    @CacheEvict(cacheNames = CacheNames.PRODUCT_DETAIL, allEntries = true)
     public AdminProductView updateProduct(Long id, ProductRequest r) {
         Product p = load(id);
         Brand brand = brands.findById(r.brandId()).orElseThrow(() -> ApiException.notFound("Thương hiệu " + r.brandId()));
@@ -150,6 +165,7 @@ public class CatalogAdminService {
         return mapper.toAdminView(p);
     }
 
+    @CacheEvict(cacheNames = CacheNames.PRODUCT_DETAIL, allEntries = true)
     public AdminProductView changeStatus(Long id, ProductStatus status) {
         Product p = load(id);
         if (status == ProductStatus.PUBLISHED && p.getVariants().stream().noneMatch(ProductVariant::isActive)) {
@@ -161,6 +177,7 @@ public class CatalogAdminService {
     }
 
     /** Xóa hẳn sản phẩm. Chỉ cho phép khi chưa phát sinh đơn hàng, nhập kho hay flash sale; nếu đã có thì chỉ được Ẩn. */
+    @CacheEvict(cacheNames = CacheNames.PRODUCT_DETAIL, allEntries = true)
     public void deleteProduct(Long id) {
         Product p = load(id);
         boolean used = jdbc.sql("""
@@ -178,6 +195,7 @@ public class CatalogAdminService {
     }
 
     // ---------- Variant ----------
+    @CacheEvict(cacheNames = CacheNames.PRODUCT_DETAIL, allEntries = true)
     public AdminVariantView addVariant(Long productId, VariantRequest v) {
         Product p = load(productId);
         ProductVariant created = p.addVariant(v.sku().trim().toUpperCase(), v.volumeMl(), v.type(), v.price(),
@@ -187,6 +205,7 @@ public class CatalogAdminService {
         return mapper.toAdminView(created);
     }
 
+    @CacheEvict(cacheNames = CacheNames.PRODUCT_DETAIL, allEntries = true)
     public AdminVariantView updateVariant(Long variantId, VariantRequest v) {
         ProductVariant pv = variants.findById(variantId).orElseThrow(() -> ApiException.notFound("Biến thể " + variantId));
         pv.update(v.volumeMl(), v.type(), v.price(), v.compareAtPrice(), v.costPrice() == null ? pv.getCostPrice() : v.costPrice(),
@@ -197,6 +216,7 @@ public class CatalogAdminService {
     }
 
     /** Không xóa cứng vì order_items tham chiếu tới; chỉ ngừng bán. */
+    @CacheEvict(cacheNames = CacheNames.PRODUCT_DETAIL, allEntries = true)
     public void deactivateVariant(Long variantId) {
         ProductVariant pv = variants.findById(variantId).orElseThrow(() -> ApiException.notFound("Biến thể " + variantId));
         pv.setActive(false);
