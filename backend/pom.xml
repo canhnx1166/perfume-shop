@@ -19,6 +19,7 @@
     <java.version>21</java.version>
     <spring-modulith.version>2.2.0</spring-modulith.version>
     <springdoc.version>3.2.1</springdoc.version>
+    <rest-assured.version>7.0.0</rest-assured.version>
     <shedlock.version>7.12.0</shedlock.version>
     <mapstruct.version>1.6.3</mapstruct.version>
     <resilience4j.version>2.4.0</resilience4j.version>
@@ -87,6 +88,9 @@
     <dependency><groupId>org.springframework.modulith</groupId><artifactId>spring-modulith-starter-test</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers-postgresql</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers-junit-jupiter</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>io.rest-assured</groupId><artifactId>rest-assured</artifactId><version>${rest-assured.version}</version><scope>test</scope></dependency>
+    <!-- REST Assured 7 tách bộ đọc JSON thành module riêng -->
+    <dependency><groupId>io.rest-assured</groupId><artifactId>json-path</artifactId><version>${rest-assured.version}</version><scope>test</scope></dependency>
   </dependencies>
 
   <build>

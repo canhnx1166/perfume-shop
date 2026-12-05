@@ -59,19 +59,20 @@ class SecurityConfig {
                 .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "STAFF")
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwtAuthConverter()))
-                    .authenticationEntryPoint((req, res, ex) -> problem(res, HttpStatus.UNAUTHORIZED, "Chưa xác thực", "Token không hợp lệ hoặc đã hết hạn")))
+                    .authenticationEntryPoint((req, res, ex) -> problem(req, res, HttpStatus.UNAUTHORIZED, "Chưa xác thực", "Token không hợp lệ hoặc đã hết hạn")))
             // 401/403 cũng trả ProblemDetail (RFC 9457) giống mọi lỗi khác của API
             .exceptionHandling(e -> e
-                    .authenticationEntryPoint((req, res, ex) -> problem(res, HttpStatus.UNAUTHORIZED, "Chưa xác thực", "Cần đăng nhập"))
-                    .accessDeniedHandler((req, res, ex) -> problem(res, HttpStatus.FORBIDDEN, "Không có quyền", "Tài khoản không có quyền thực hiện thao tác này")));
+                    .authenticationEntryPoint((req, res, ex) -> problem(req, res, HttpStatus.UNAUTHORIZED, "Chưa xác thực", "Cần đăng nhập"))
+                    .accessDeniedHandler((req, res, ex) -> problem(req, res, HttpStatus.FORBIDDEN, "Không có quyền", "Tài khoản không có quyền thực hiện thao tác này")));
         return http.build();
     }
 
     private static final JsonMapper PROBLEM_JSON = JsonMapper.builder().build();
 
-    private static void problem(jakarta.servlet.http.HttpServletResponse res, HttpStatus status, String title, String detail) throws java.io.IOException {
+    private static void problem(jakarta.servlet.http.HttpServletRequest req, jakarta.servlet.http.HttpServletResponse res, HttpStatus status, String title, String detail) throws java.io.IOException {
         var pd = new java.util.LinkedHashMap<String, Object>();
         pd.put("type", "about:blank"); pd.put("title", title); pd.put("status", status.value()); pd.put("detail", detail);
+        pd.put("instance", req.getRequestURI());
         res.setStatus(status.value());
         res.setCharacterEncoding("UTF-8");
         res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);

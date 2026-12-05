@@ -11,7 +11,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @Import(TestDatabase.class)
 public abstract class AbstractIntegrationTest {
     @DynamicPropertySource
-    static void db(DynamicPropertyRegistry r) {
+    public static void db(DynamicPropertyRegistry r) {
         if (TestDatabase.externalDb()) {
             r.add("spring.datasource.url", () -> System.getenv("TEST_DB_URL"));
             r.add("spring.datasource.username", () -> System.getenv().getOrDefault("TEST_DB_USER", "shop"));

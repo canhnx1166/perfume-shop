@@ -19,8 +19,28 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @RestControllerAdvice
-public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler
+        implements org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice<Object> {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @Override
+    public boolean supports(org.springframework.core.MethodParameter returnType,
+            Class<? extends org.springframework.http.converter.HttpMessageConverter<?>> converterType) {
+        return true;
+    }
+
+    /** Mọi ProblemDetail (kể cả từ controller như PaymentController) đều có instance = đường dẫn request. */
+    @Override
+    public Object beforeBodyWrite(Object body, org.springframework.core.MethodParameter returnType,
+            org.springframework.http.MediaType contentType,
+            Class<? extends org.springframework.http.converter.HttpMessageConverter<?>> converterType,
+            org.springframework.http.server.ServerHttpRequest request,
+            org.springframework.http.server.ServerHttpResponse response) {
+        if (body instanceof ProblemDetail pd && pd.getInstance() == null) {
+            pd.setInstance(URI.create(request.getURI().getRawPath()));
+        }
+        return body;
+    }
 
     @ExceptionHandler(ApiException.class)
     ProblemDetail handleApi(ApiException ex) {
