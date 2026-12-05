@@ -3,8 +3,8 @@
   "title": "Perfume API – JVM & HTTP",
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
-  "refresh": "30s",
+  "version": 2,
+  "refresh": "10s",
   "time": {
     "from": "now-1h",
     "to": "now"
@@ -249,7 +249,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Bộ nhớ JVM (heap)",
+      "title": "Bộ nhớ heap: đang dùng vs tối đa",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -279,14 +279,15 @@
         {
           "refId": "A",
           "expr": "sum by (instance_name) (jvm_memory_used_bytes{application=\"perfume-api\",instance_name=~\"$instance\",area=\"heap\"})",
-          "legendFormat": "used {{instance_name}}"
+          "legendFormat": "{{instance_name}} đang dùng"
         },
         {
           "refId": "B",
           "expr": "sum by (instance_name) (jvm_memory_max_bytes{application=\"perfume-api\",instance_name=~\"$instance\",area=\"heap\"})",
-          "legendFormat": "max {{instance_name}}"
+          "legendFormat": "{{instance_name}} tối đa"
         }
-      ]
+      ],
+      "description": "Đường \"đang dùng\" tăng mãi không giảm sau GC = rò rỉ bộ nhớ (thử chaos memory/leak)."
     },
     {
       "type": "timeseries",
@@ -326,7 +327,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Kết nối DB (Hikari)",
+      "title": "Kết nối DB (Hikari): đang dùng / đang chờ / tối đa",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -355,15 +356,26 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "hikaricp_connections_active{application=\"perfume-api\",instance_name=~\"$instance\"}",
-          "legendFormat": "active {{instance_name}}"
+          "expr": "sum by (instance_name) (hikaricp_connections_active{application=\"perfume-api\",instance_name=~\"$instance\"})",
+          "legendFormat": "{{instance_name}} đang dùng"
         },
         {
           "refId": "B",
-          "expr": "hikaricp_connections_pending{application=\"perfume-api\",instance_name=~\"$instance\"}",
-          "legendFormat": "pending {{instance_name}}"
+          "expr": "sum by (instance_name) (hikaricp_connections_pending{application=\"perfume-api\",instance_name=~\"$instance\"})",
+          "legendFormat": "{{instance_name}} đang chờ"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (instance_name) (hikaricp_connections_max{application=\"perfume-api\",instance_name=~\"$instance\"})",
+          "legendFormat": "{{instance_name}} tối đa"
+        },
+        {
+          "refId": "D",
+          "expr": "sum by (instance_name) (increase(hikaricp_connections_timeout_total{application=\"perfume-api\",instance_name=~\"$instance\"}[1m]))",
+          "legendFormat": "{{instance_name}} timeout/phút"
         }
-      ]
+      ],
+      "description": "pending > 0 kéo dài = hết kết nối, request treo rồi lỗi sau 30 s (thử chaos db/hold)."
     },
     {
       "type": "timeseries",
@@ -472,6 +484,255 @@
           "legendFormat": "{{instance_name}}"
         }
       ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Lỗi theo mã trạng thái (request/giây)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (rate(http_server_requests_seconds_count{application=\"perfume-api\",instance_name=~\"$instance\",status=~\"4..|5..\",uri!~\"/actuator.*\"}[1m]))",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "description": "Tách 4xx (lỗi phía khách: 400/401/404, 429 bị rate limit chặn) và 5xx (lỗi server)."
+    },
+    {
+      "type": "timeseries",
+      "title": "Tỉ lệ 4xx, 429, 5xx",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(http_server_requests_seconds_count{application=\"perfume-api\",instance_name=~\"$instance\",status=~\"4..\",status!=\"429\"}[1m])) / clamp_min(sum(rate(http_server_requests_seconds_count{application=\"perfume-api\",instance_name=~\"$instance\"}[1m])),1e-9)",
+          "legendFormat": "4xx (trừ 429)"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(http_server_requests_seconds_count{application=\"perfume-api\",instance_name=~\"$instance\",status=\"429\"}[1m])) / clamp_min(sum(rate(http_server_requests_seconds_count{application=\"perfume-api\",instance_name=~\"$instance\"}[1m])),1e-9)",
+          "legendFormat": "429 rate limit"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(http_server_requests_seconds_count{application=\"perfume-api\",instance_name=~\"$instance\",status=~\"5..\"}[1m])) / clamp_min(sum(rate(http_server_requests_seconds_count{application=\"perfume-api\",instance_name=~\"$instance\"}[1m])),1e-9)",
+          "legendFormat": "5xx"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "GC: thời gian dọn rác (giây mỗi giây)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance_name, gc) (rate(jvm_gc_pause_seconds_sum{application=\"perfume-api\",instance_name=~\"$instance\"}[1m]))",
+          "legendFormat": "{{instance_name}} {{gc}}"
+        }
+      ],
+      "description": "Ứng dụng bị dừng để GC bao lâu mỗi giây. Tăng mạnh khi tạo nhiều rác (chaos gc-pressure) hoặc heap gần đầy."
+    },
+    {
+      "type": "timeseries",
+      "title": "GC: số lần dọn rác / phút",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 44,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance_name, gc) (increase(jvm_gc_pause_seconds_count{application=\"perfume-api\",instance_name=~\"$instance\"}[1m]))",
+          "legendFormat": "{{instance_name}} {{gc}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Cổng thanh toán giả: kết quả gọi / giây",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (result) (rate(chaos_payment_calls_total{application=\"perfume-api\",instance_name=~\"$instance\"}[1m]))",
+          "legendFormat": "{{result}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (kind) (rate(resilience4j_circuitbreaker_calls_seconds_count{application=\"perfume-api\",instance_name=~\"$instance\",name=\"payment\"}[1m]))",
+          "legendFormat": "circuit breaker: {{kind}}"
+        }
+      ],
+      "description": "failed = cổng lỗi; rejected = mạch đang MỞ nên không gọi cổng (trả lỗi ngay, bảo vệ hệ thống)."
+    },
+    {
+      "type": "timeseries",
+      "title": "Sự cố giả lập đang bật",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 52,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (type) (chaos_active{application=\"perfume-api\",instance_name=~\"$instance\"}) > 0",
+          "legendFormat": "{{type}}"
+        }
+      ],
+      "description": "Chỉ có dữ liệu khi backend chạy profile chaos. Dùng để đối chiếu biểu đồ với thời điểm bật sự cố."
+    },
+    {
+      "type": "text",
+      "title": "Hướng dẫn đọc dashboard",
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 24,
+        "h": 6
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Lưu lượng**: Request/giây (theo endpoint). **Độ trễ**: p95 = 95% request nhanh hơn mức này. **Lỗi**: 4xx do khách (404, 400, 401), 429 do rate limit, 5xx do server. **JVM**: heap tăng mãi = rò rỉ; GC dày = nhiều rác; luồng tăng = treo/khóa. **DB**: pending > 0 = hết kết nối, web treo. **Circuit breaker**: 1 = trạng thái đang có (open = cổng thanh toán bị ngắt).\n\nGiả lập sự cố: chạy backend với profile `dev,chaos` rồi dùng trang admin **Giả lập sự cố** hoặc `scripts\\chaos-demo.cmd` (xem README)."
+      }
     }
   ]
 }
