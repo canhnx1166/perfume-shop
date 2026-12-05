@@ -398,10 +398,12 @@ class ShopApiIntegrationTest extends AbstractIntegrationTest {
         HttpResponse<String> up = upload("a.png", "image/png", png);
         assertThat(up.statusCode()).isEqualTo(201);
         String url = json.readTree(up.body()).get("url").asString();
-        assertThat(url).startsWith("/uploads/products/").endsWith(".png");
+        // PNG có kênh trong suốt -> giữ PNG, tạo 3 kích thước; url chính là bản large
+        assertThat(url).startsWith("/uploads/products/").endsWith("-1200.png");
+        assertThat(json.readTree(up.body()).get("variants").get("thumb").asString()).endsWith("-160.png");
         HttpResponse<byte[]> img = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + url)).build(), HttpResponse.BodyHandlers.ofByteArray());
         assertThat(img.statusCode()).isEqualTo(200);
-        assertThat(img.body()).isEqualTo(png);
+        assertThat(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(img.body())).getWidth()).isEqualTo(1);
         assertThat(upload("x.png", "image/png", "<svg onload=alert(1)>".getBytes(StandardCharsets.UTF_8)).statusCode()).isEqualTo(400);
     }
 

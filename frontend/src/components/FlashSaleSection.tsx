@@ -2,6 +2,7 @@ import Icon from "@/components/Icon";
 import Link from "next/link";
 import Countdown from "./Countdown";
 import { discountPercent, formatVnd, TYPE_LABEL, type FlashSale } from "@/lib/api";
+import { imgSize } from "@/lib/img";
 
 export default function FlashSaleSection({ sale }: { sale: FlashSale }) {
   return (
@@ -19,7 +20,7 @@ export default function FlashSaleSection({ sale }: { sale: FlashSale }) {
           return (
             <Link key={it.sku} href={`/nuoc-hoa/${it.brandSlug}/${it.productSlug}`} className="flash-card">
               <div className="thumb">
-                {it.imageUrl ? <img src={it.imageUrl} alt={it.productName} width={200} height={200} loading="lazy" />
+                {it.imageUrl ? <img src={imgSize(it.imageUrl, 600)} alt={it.productName} width={200} height={200} loading="lazy" />
                   : <span className="placeholder" aria-hidden>{it.brandName.slice(0, 1)}</span>}
                 <span className="off-tag">-{discountPercent(it.salePrice, it.price)}%</span>
               </div>

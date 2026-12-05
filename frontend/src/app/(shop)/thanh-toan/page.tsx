@@ -6,6 +6,7 @@ import { api } from "@/lib/auth";
 import { cartChanged, cartId } from "@/lib/cart";
 import { useAuth } from "@/lib/useAuth";
 import { formatVnd, type PublicCoupon } from "@/lib/api";
+import { imgSize } from "@/lib/img";
 
 interface QuoteLine { sku: string; name: string; imageUrl?: string; unitPrice: number; listPrice: number; flashSale: boolean; qty: number; available: number; lineTotal: number }
 interface Quote { items: QuoteLine[]; subtotal: number; discount: number; couponCode?: string; couponError?: string; shippingFee: number; total: number; freeShippingThreshold: number }
@@ -127,7 +128,7 @@ export default function CheckoutPage() {
         <h2>Sản phẩm</h2>
         {quote.items.map((i) => (
           <div key={i.sku} className="co-row">
-            <span className="thumb tiny">{i.imageUrl ? <img src={i.imageUrl} alt="" width={60} height={60} /> : <span className="placeholder">{i.name.slice(0, 1)}</span>}</span>
+            <span className="thumb tiny">{i.imageUrl ? <img src={imgSize(i.imageUrl, 160)} alt="" width={60} height={60} /> : <span className="placeholder">{i.name.slice(0, 1)}</span>}</span>
             <span className="grow">{i.name}{i.flashSale && <span className="flash-tag inline"><Icon name="bolt" label="Flash sale" /></span>}
               {i.qty > i.available && <span className="error small block">Chỉ còn {i.available}</span>}</span>
             <span>{i.listPrice > i.unitPrice && <s className="muted small">{formatVnd(i.listPrice)} </s>}{formatVnd(i.unitPrice)}</span>

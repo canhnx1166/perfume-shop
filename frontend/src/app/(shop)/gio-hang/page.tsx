@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatVnd } from "@/lib/api";
 import { loadCart, removeItem, setQty, type Cart } from "@/lib/cart";
+import { imgSize } from "@/lib/img";
 
 export default function CartPage() {
   const [cart, setCart] = useState<Cart | null>(null);
@@ -31,7 +32,7 @@ export default function CartPage() {
         {cart.items.map((i) => (
           <div key={i.sku} className="cart-row">
             <Link href={`/nuoc-hoa/${i.brandSlug}/${i.productSlug}`} className="cart-prod">
-              <span className="thumb tiny">{i.imageUrl ? <img src={i.imageUrl} alt="" width={80} height={80} /> : <span className="placeholder">{i.name.slice(0, 1)}</span>}</span>
+              <span className="thumb tiny">{i.imageUrl ? <img src={imgSize(i.imageUrl, 160)} alt="" width={80} height={80} /> : <span className="placeholder">{i.name.slice(0, 1)}</span>}</span>
               <span>
                 {i.name}
                 {i.flashSale && <span className="flash-tag inline"><Icon name="bolt" /> Flash sale</span>}

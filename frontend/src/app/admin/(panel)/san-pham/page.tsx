@@ -5,6 +5,7 @@ import { api } from "@/lib/auth";
 import { formatVnd, type Page } from "@/lib/api";
 import Icon from "@/components/Icon";
 import { Alerts, EmptyState, Loading, PageHeader, Pager, StatusBadge } from "@/components/admin/ui";
+import { imgSize } from "@/lib/img";
 
 export interface AdminVariant { id: number; sku: string; volumeMl: number; type: "FULL" | "DECANT" | "TESTER"; price: number; compareAtPrice?: number; costPrice: number; stockQty: number; reservedQty: number; lowStockThreshold: number; active: boolean }
 export interface AdminProduct {
@@ -60,7 +61,7 @@ export default function AdminProducts() {
             <tbody>
               {page.content.map((x) => (
                 <tr key={x.id}>
-                  <td className="col-thumb"><span className="thumb tiny">{x.images[0]?.url ? <img src={x.images[0].url} alt="" width={48} height={48} loading="lazy" /> : <span className="placeholder">{x.name.slice(0, 1)}</span>}</span></td>
+                  <td className="col-thumb"><span className="thumb tiny">{x.images[0]?.url ? <img src={imgSize(x.images[0].url, 160)} alt="" width={48} height={48} loading="lazy" /> : <span className="placeholder">{x.name.slice(0, 1)}</span>}</span></td>
                   <td><Link href={`/admin/san-pham/${x.id}`}><b>{x.brand.name} {x.name}</b></Link> <span className="muted small">{x.concentration}</span><span className="sub mono">{x.slug}</span></td>
                   <td className="small stack mono">{x.variants.length ? x.variants.map((v) => <div key={v.id} className={v.active ? "" : "muted"}>{v.sku}</div>) : <span className="muted">Chưa có</span>}</td>
                   <td className="num stack">{x.variants.map((v) => <div key={v.id}>{formatVnd(v.price)}</div>)}</td>

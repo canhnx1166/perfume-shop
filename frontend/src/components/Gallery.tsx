@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { imgSize } from "@/lib/img";
 
 interface Img { url: string; altText: string; width?: number | null; height?: number | null }
 
@@ -16,7 +17,7 @@ export default function Gallery({ images }: { images: Img[] }) {
         <div className="gallery-strip">
           {images.map((im, k) => (
             <button key={im.url} type="button" className={k === i ? "active" : ""} onMouseEnter={() => setI(k)} onClick={() => setI(k)} aria-label={`Ảnh ${k + 1}`}>
-              <img src={im.url} alt="" width={80} height={80} loading="lazy" />
+              <img src={imgSize(im.url, 160)} alt="" width={80} height={80} loading="lazy" />
             </button>
           ))}
         </div>
