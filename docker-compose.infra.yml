@@ -64,6 +64,16 @@ services:
     ports: ["127.0.0.1:3002:3000"]
     restart: unless-stopped
 
+  # Chỉ dùng khi giả lập sự cố (docker compose -f docker-compose.infra.yml --profile chaos up -d payment-stub):
+  # backend chạy PAYMENT_PROVIDER=payos, PAYOS_ENDPOINT=http://localhost:9099 -> adapter PayOS thật + circuit breaker thật.
+  # Đổi trạng thái bằng scripts/chaos-demo.ps1: ok | error (HTTP 500) | dừng container (không kết nối được).
+  payment-stub:
+    image: nginx:alpine
+    profiles: ["chaos"]
+    command: ["sh", "-c", "cp /etc/nginx/stub/ok.conf /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"]
+    volumes: ["./infra/payment-stub:/etc/nginx/stub:ro"]
+    ports: ["127.0.0.1:9099:80"]
+
 configs:
   metrics_password:
     content: ${METRICS_PASSWORD:?Đặt METRICS_PASSWORD trong .env}

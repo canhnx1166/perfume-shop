@@ -293,3 +293,12 @@
 /* Nút xuất Excel/PDF cạnh chọn khoảng ngày */
 .admin-shell .report-actions { display: inline-flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .admin-shell .report-actions .icon { width: 15px; height: 15px; }
+
+/* Giả lập sự cố */
+.admin-shell .chaos-slider { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+.admin-shell .chaos-slider span { font-size: 13px; color: var(--ink-2); }
+.admin-shell .chaos-slider b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.admin-shell .chaos-slider input[type="range"] { width: 100%; accent-color: var(--brand); padding: 0; height: auto; border: 0; }
+.admin-shell .badge.chaos-bad { background: var(--err-soft); color: var(--err); }
+.admin-shell .badge.chaos-warn { background: var(--accent-tint); color: var(--warn); }
+.admin-shell .split-even .panel textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 12.5px; }

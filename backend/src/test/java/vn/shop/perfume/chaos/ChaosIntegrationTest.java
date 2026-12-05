@@ -29,6 +29,7 @@ class ChaosIntegrationTest {
 
     @Value("${local.server.port}") int port;
     @Autowired ChaosService chaos;
+    @Autowired org.springframework.jdbc.core.simple.JdbcClient jdbc;
     String admin;
 
     @BeforeEach
@@ -72,12 +73,40 @@ class ChaosIntegrationTest {
     }
 
     @Test
-    void paymentBurstOpensCircuitBreaker() throws Exception {
-        given().auth().oauth2(admin).contentType(ContentType.JSON)
-                .body("{\"failurePercent\":100,\"timeoutPercent\":0,\"timeoutMs\":0,\"calls\":8,\"intervalMs\":20}")
-                .post("/api/v1/admin/chaos/payment").then().statusCode(200);
-        for (int i = 0; i < 100 && !"OPEN".equals(chaos.status().paymentCircuit()); i++) Thread.sleep(50);
-        assertThat(chaos.status().paymentCircuit()).isEqualTo("OPEN");
+    void cleanupRemovesOnlyLoadtestOrdersAndReturnsStock() {
+        String sku = jdbc.sql("SELECT v.sku FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.active AND p.status = 'PUBLISHED' AND v.stock_qty - v.reserved_qty >= 2 ORDER BY v.id LIMIT 1")
+                .query(String.class).single();
+        int reservedBefore = reserved(sku);
+        String loadtest = placeOrder(sku, "LOADTEST k6", "LOADTEST");
+        String real = placeOrder(sku, "Khách thật", "Giao giờ hành chính");
+        assertThat(reserved(sku)).isEqualTo(reservedBefore + 2);
+
+        given().auth().oauth2(admin).post("/api/v1/admin/chaos/cleanup-loadtest")
+        .then().statusCode(200).body("cancelled", greaterThanOrEqualTo(1)).body("deleted", greaterThanOrEqualTo(1));
+
+        assertThat(count(loadtest)).as("đơn LOADTEST bị xóa").isZero();
+        assertThat(count(real)).as("đơn thật giữ nguyên").isEqualTo(1);
+        assertThat(reserved(sku)).as("kho giữ cho đơn LOADTEST được trả").isEqualTo(reservedBefore + 1);
+        // dọn đơn thật của test
+        given().auth().oauth2(admin).contentType(ContentType.JSON).body("{\"status\":\"CANCELLED\",\"note\":\"test\"}")
+                .patch("/api/v1/admin/orders/" + real + "/status");
+    }
+
+    String placeOrder(String sku, String name, String note) {
+        String body = """
+                {"items":[{"sku":"%s","qty":1}],"customerName":"%s","customerPhone":"0900000001",
+                 "shippingAddress":{"line1":"1 Test","province":"Hà Nội"},"note":"%s","paymentMethod":"COD"}"""
+                .formatted(sku, name, note);
+        return given().contentType(ContentType.JSON).header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                .body(body).post("/api/v1/orders").then().statusCode(201).extract().path("code");
+    }
+
+    int reserved(String sku) {
+        return jdbc.sql("SELECT reserved_qty FROM product_variants WHERE sku = :s").param("s", sku).query(Integer.class).single();
+    }
+
+    long count(String code) {
+        return jdbc.sql("SELECT count(*) FROM orders WHERE code = :c").param("c", code).query(Long.class).single();
     }
 
     @Test

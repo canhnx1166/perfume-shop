@@ -181,6 +181,7 @@ Phong cách tối giản, nhiều khoảng trắng: nền ngà, chữ nâu espre
 | Apache POI, OpenPDF | Xuất báo cáo doanh thu Excel/PDF (font tiếng Việt) trên dashboard | `reporting/RevenueReportExporter` |
 | Actuator, Micrometer, Prometheus, Grafana | `/actuator/prometheus` (localhost, ADMIN hoặc Basic `prometheus`), dashboard Grafana dựng sẵn | `auth/MetricsAccess`, `infra/` |
 | OpenTelemetry (Micrometer Tracing) | traceId/spanId trong log; gửi span OTLP khi `OTEL_TRACES_ENABLED=true` | `management.tracing.*` |
+| Giả lập sự cố + k6 | Tạo lỗi trên hệ thống thật để kiểm tra giám sát (chỉ dev) | mục "Giả lập sự cố", `chaos/`, `loadtest/` |
 | JUnit 5, Mockito, Testcontainers, Modulith test, RestAssured | Test tích hợp với Postgres 17/Redis/MinIO thật, kịch bản module, hợp đồng API | `backend/src/test` |
 
 ## Hạ tầng Docker (Redis, MinIO, Prometheus, Grafana)
@@ -217,6 +218,43 @@ Lưu ý:
   mặc định 127.0.0.1). Khi deploy sau Nginx/Cloudflare phải thêm IP proxy vào danh sách, nếu không mọi khách dùng chung 1 bucket.
 - **Dung lượng Docker**: ổ đĩa ảo của Docker Desktop đặt ở `D:\DockerDesktopWSL` (Settings → Resources → Disk image location).
 - Test: `InfraContainersIntegrationTest` tự dựng Redis + MinIO bằng Testcontainers (bỏ qua nếu máy không có Docker).
+
+## Giả lập sự cố (chỉ môi trường dev)
+
+Tạo lỗi **trên chính hệ thống đang chạy** (API thật, web 3000, DB `perfume`, Redis, MinIO) để xem dashboard Grafana
+phản ứng thế nào. Không có app/endpoint demo riêng: lưu lượng là các lượt gọi API và mở trang web thật, lỗi được chèn
+vào đúng các API thật hoặc gây ra bằng chức năng thật.
+
+> **Không bao giờ bật ở production.** Mọi thứ chỉ tồn tại khi backend chạy profile `chaos`; backend từ chối khởi
+> động nếu có cả `chaos` và `prod`. API điều khiển `/api/v1/admin/chaos/**` chỉ cho ADMIN gọi từ localhost.
+
+**Chuẩn bị**
+1. `docker compose -f docker-compose.infra.yml --profile chaos up -d` (thêm `payment-stub`: nginx giả máy chủ PayOS).
+2. Chạy backend bằng cấu hình IntelliJ **PerfumeApi (dev, chaos)** (`.run/PerfumeApi_dev_chaos.run.xml`):
+   `SPRING_PROFILES_ACTIVE=dev,chaos`, `PAYMENT_PROVIDER=payos`, `PAYOS_ENDPOINT=http://localhost:9099` và khóa PayOS giả
+   (`loadtest-stub`, không phải khóa thật). Adapter PayOS và circuit breaker `payment` là code thật.
+3. Web 3000 đang chạy (`npm run dev`).
+
+**Chạy cả kịch bản (khoảng 13 phút):** `scripts\chaos-demo.cmd` (thêm `-Scale 0.5` để nhanh gấp đôi). Script chạy k6
+(`grafana/k6` trong Docker, `loadtest/traffic.js`) rồi lần lượt bật từng sự cố, cuối cùng reset và dọn dữ liệu thử.
+Hoặc bật/tắt từng sự cố trong trang admin **Hệ thống (dev) → Giả lập sự cố** (`/admin/gia-lap-su-co`, chỉ hiện khi bật profile chaos).
+
+| # | Sự cố | Cách tạo (trên hệ thống thật) | Xem ô Grafana |
+|---|---|---|---|
+| — | Lưu lượng nền | k6: xem/tìm/chi tiết sản phẩm, mở trang web 3000, báo giá, đặt đơn COD + bấm thanh toán online | Request/giây theo endpoint |
+| — | 4xx | k6: sản phẩm không tồn tại (404), đăng ký sai dữ liệu (400), không token / token hết hạn (401), đơn hết hàng (409) | Lỗi theo mã trạng thái, Tỉ lệ 4xx |
+| — | 429 | k6 dò mật khẩu `/auth/login` từ 1 IP, Bucket4j trên Redis chặn sau 10 lần/phút | Tỉ lệ 4xx, 429, 5xx |
+| 2 | Độ trễ | chèn 800–3000 ms vào `/api/v1/products/**`, `/api/v1/orders/quote` | Độ trễ p95 theo endpoint, p95 toàn API |
+| 3 | Lỗi 5xx | 30% request `/api/v1/products`, `/api/v1/orders` trả 500 | Tỉ lệ lỗi 5xx |
+| 4 | GC / heap | admin xuất báo cáo Excel/PDF khoảng ngày 1–5 năm, 3 lần/giây (POI, OpenPDF, `fn_revenue_by_day`) | GC: thời gian dọn rác, Bộ nhớ heap, Kết nối DB |
+| 5 | Rò rỉ bộ nhớ | giữ thêm 60 MB mỗi 10 giây, trần 60% heap, rồi giải phóng | Bộ nhớ heap: đang dùng vs tối đa |
+| 6 | Luồng | 300 luồng bị treo 60 giây | Luồng JVM |
+| 7 | Hết kết nối DB | giữ toàn bộ pool Hikari của app bằng `pg_sleep` 45 giây; web và API thật treo, quá 30 giây thì lỗi | Kết nối DB: đang chờ / timeout |
+| 8 | Cổng thanh toán | stub PayOS trả 500, rồi dừng hẳn, rồi hồi phục, trong khi khách vẫn bấm thanh toán | Circuit breaker: CLOSED → OPEN → HALF_OPEN → CLOSED |
+
+**Dữ liệu thử:** đơn do k6 tạo có tên khách `LOADTEST k6 …` **và** ghi chú `LOADTEST`. Cuối kịch bản (hoặc nút
+"Dọn đơn LOADTEST") các đơn này được hủy qua `OrderService` (trả kho đã giữ) rồi xóa hẳn; đơn thật không bị đụng.
+Ô **Sự cố giả lập đang bật** trên Grafana cho biết sự cố nào đang chạy để đối chiếu với các biểu đồ.
 
 ## Chạy song song trên cổng khác (8081 / 3001)
 

@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import Icon, { type IconName } from "@/components/Icon";
+import { api } from "@/lib/auth";
 
 type Item = { href: string; label: string; icon: IconName; exact?: boolean };
 export const ADMIN_NAV: { label: string; items: Item[] }[] = [
@@ -22,8 +24,13 @@ export const ADMIN_NAV: { label: string; items: Item[] }[] = [
 
 export const isActive = (path: string, it: Item) => (it.exact ? path === it.href : path === it.href || path.startsWith(it.href + "/"));
 
+/** Chỉ hiện khi backend chạy profile chaos (môi trường dev). */
+const CHAOS_ITEM: Item = { href: "/admin/gia-lap-su-co", label: "Giả lập sự cố", icon: "bolt" };
+
 export default function AdminNav() {
   const path = usePathname();
+  const [chaos, setChaos] = useState(false);
+  useEffect(() => { api("/admin/chaos/status").then(() => setChaos(true)).catch(() => setChaos(false)); }, []);
   return (
     <nav className="admin-nav" aria-label="Menu quản trị">
       {ADMIN_NAV.map((g) => (
@@ -36,6 +43,14 @@ export default function AdminNav() {
           ))}
         </div>
       ))}
+      {chaos && (
+        <>
+          <span className="nav-label">Hệ thống (dev)</span>
+          <Link href={CHAOS_ITEM.href} className={isActive(path, CHAOS_ITEM) ? "active" : undefined} aria-current={isActive(path, CHAOS_ITEM) ? "page" : undefined}>
+            <Icon name={CHAOS_ITEM.icon} />{CHAOS_ITEM.label}
+          </Link>
+        </>
+      )}
       <Link href="/admin/san-pham/moi" className="admin-nav-cta"><Icon name="plus" />Thêm sản phẩm</Link>
     </nav>
   );

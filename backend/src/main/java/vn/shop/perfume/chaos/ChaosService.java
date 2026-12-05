@@ -1,9 +1,7 @@
 package vn.shop.perfume.chaos;
 
-import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
-import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Connection;
@@ -26,7 +24,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.util.AntPathMatcher;
 
 /**
- * Bộ tạo sự cố cho demo giám sát (Prometheus/Grafana). Mọi tham số đều có trần an toàn, reset() tắt hết.
+ * Giả lập sự cố trên chính hệ thống đang chạy: chèn độ trễ/lỗi vào API thật, giữ bộ nhớ (giả rò rỉ), giữ kết nối
+ * trong pool Hikari của app, tạo luồng. Áp lực GC/DB còn lại tạo bằng chức năng thật (xuất báo cáo, đặt đơn) từ
+ * k6/scripts. Cổng thanh toán lỗi dùng adapter PayOS thật trỏ tới stub (xem README). Mọi tham số có trần, reset() tắt hết.
  * Chỉ tồn tại khi chạy profile "chaos" (xem ChaosConfig), không bao giờ ở prod.
  */
 public class ChaosService {
@@ -38,19 +38,15 @@ public class ChaosService {
     static final int MAX_SECONDS = 600;
     static final int MAX_DB_CONNECTIONS = 50;
     static final int MAX_DB_SECONDS = 120;
-    static final int MAX_PAYMENT_CALLS = 500;
     private static final int MB = 1024 * 1024;
 
     public record LatencyRule(List<String> patterns, int minMs, int maxMs) {}
     public record ErrorRule(List<String> patterns, int percent, int status) {}
-    public record PaymentSettings(int failurePercent, int timeoutPercent, int timeoutMs) {}
-    public record Status(LatencyRule latency, ErrorRule error, long leakedMb, long leakCapMb, boolean gcPressure,
-                         int sleepingThreads, int dbHolders, PaymentSettings payment, String paymentCircuit,
-                         Map<String, Long> paymentCalls) {}
+    public record Status(LatencyRule latency, ErrorRule error, long leakedMb, long leakCapMb,
+                         int sleepingThreads, int dbHolders, int dbPoolMax, String paymentCircuit) {}
 
     private final DataSource dataSource;
     private final CircuitBreaker paymentCb;
-    private final FakePaymentGateway fakeGateway = new FakePaymentGateway();
     private final AntPathMatcher matcher = new AntPathMatcher();
     private final long maxHeap;
 
@@ -58,28 +54,20 @@ public class ChaosService {
     private final AtomicReference<ErrorRule> error = new AtomicReference<>();
     private final List<byte[]> leak = Collections.synchronizedList(new ArrayList<>());
     private final AtomicLong leakedBytes = new AtomicLong();
-    private volatile Instant gcUntil = Instant.EPOCH;
     private final Set<Thread> sleepers = ConcurrentHashMap.newKeySet();
     private final Set<Statement> dbStatements = ConcurrentHashMap.newKeySet();
     private final AtomicInteger dbHolders = new AtomicInteger();
-    private volatile Thread paymentBurst;
-    private final Map<String, Counter> paymentCounters = new ConcurrentHashMap<>();
-    private final MeterRegistry meters;
 
     public ChaosService(DataSource dataSource, CircuitBreakerRegistry cbs, MeterRegistry meters) {
         this.dataSource = dataSource;
         // cùng circuit breaker "payment" mà VNPay/MoMo/PayOS dùng, nên Grafana thấy đúng trạng thái
         this.paymentCb = cbs.circuitBreaker("payment");
-        this.meters = meters;
         this.maxHeap = Runtime.getRuntime().maxMemory();
         Gauge.builder("chaos.active", () -> latency.get() != null ? 1 : 0).tag("type", "latency").register(meters);
         Gauge.builder("chaos.active", () -> error.get() != null ? 1 : 0).tag("type", "error").register(meters);
         Gauge.builder("chaos.active", () -> leakedBytes.get() > 0 ? 1 : 0).tag("type", "leak").register(meters);
-        Gauge.builder("chaos.active", () -> gcActive() ? 1 : 0).tag("type", "gc").register(meters);
         Gauge.builder("chaos.active", () -> sleepers.isEmpty() ? 0 : 1).tag("type", "threads").register(meters);
         Gauge.builder("chaos.active", () -> dbHolders.get() > 0 ? 1 : 0).tag("type", "db").register(meters);
-        Gauge.builder("chaos.active", () -> paymentRunning() || fakeGateway.settings().failurePercent() > 0 ? 1 : 0)
-                .tag("type", "payment").register(meters);
         Gauge.builder("chaos.leak.bytes", leakedBytes, AtomicLong::get).baseUnit("bytes").register(meters);
     }
 
@@ -144,25 +132,6 @@ public class ChaosService {
         leakedBytes.set(0);
     }
 
-    /** Tạo rác liên tục trong seconds giây để GC chạy dày (jvm_gc_pause_seconds tăng). */
-    public void gcPressure(int seconds) {
-        gcUntil = Instant.now().plusSeconds(Math.clamp(seconds, 1, MAX_SECONDS));
-        log.warn("CHAOS: tạo áp lực GC tới {}", gcUntil);
-        for (int t = 0; t < 2; t++) {
-            Thread.ofPlatform().daemon().name("chaos-gc-" + t).start(() -> {
-                byte[][] ring = new byte[256][];
-                int i = 0;
-                while (gcActive()) {
-                    // giữ một vòng 256 mảng: một phần sống đủ lâu để lên old gen, buộc cả GC lớn
-                    ring[i++ % ring.length] = new byte[64 * 1024 + ThreadLocalRandom.current().nextInt(192 * 1024)];
-                    if ((i & 1023) == 0) Thread.onSpinWait();
-                }
-            });
-        }
-    }
-
-    boolean gcActive() { return Instant.now().isBefore(gcUntil); }
-
     // ---------- luồng ----------
 
     public int spawnThreads(int count, int seconds) {
@@ -203,72 +172,34 @@ public class ChaosService {
         return n;
     }
 
-    // ---------- cổng thanh toán giả ----------
-
-    public void setPayment(PaymentSettings p) {
-        fakeGateway.configure(new PaymentSettings(Math.clamp(p.failurePercent(), 0, 100),
-                Math.clamp(p.timeoutPercent(), 0, 100), Math.clamp(p.timeoutMs(), 0, 10_000)));
-    }
-
-    /** Gọi cổng giả calls lần qua circuit breaker "payment", cách nhau intervalMs. */
-    public void paymentBurst(int calls, int intervalMs) {
-        int n = Math.clamp(calls, 1, MAX_PAYMENT_CALLS);
-        long gap = Math.clamp(intervalMs, 20, 5_000);
-        Thread old = paymentBurst;
-        if (old != null) old.interrupt();
-        paymentBurst = Thread.ofPlatform().daemon().name("chaos-payment").start(() -> {
-            for (int i = 0; i < n && !Thread.currentThread().isInterrupted(); i++) {
-                callPaymentOnce();
-                try { Thread.sleep(gap); } catch (InterruptedException e) { return; }
-            }
-        });
-        log.warn("CHAOS: gọi cổng thanh toán giả {} lần, lỗi {}%, timeout {}%", n,
-                fakeGateway.settings().failurePercent(), fakeGateway.settings().timeoutPercent());
-    }
-
-    /** Một lần gọi; trả về kết quả: ok | failed | rejected (mạch mở, không gọi mạng). */
-    String callPaymentOnce() {
-        String result;
-        try {
-            paymentCb.executeSupplier(fakeGateway::createCheckout);
-            result = "ok";
-        } catch (CallNotPermittedException e) {
-            result = "rejected";
-        } catch (RuntimeException e) {
-            result = "failed";
-        }
-        paymentCounters.computeIfAbsent(result, r -> Counter.builder("chaos.payment.calls").tag("result", r).register(meters))
-                .increment();
-        return result;
-    }
-
-    boolean paymentRunning() { Thread t = paymentBurst; return t != null && t.isAlive(); }
-
+    /** Trạng thái circuit breaker "payment" của adapter thanh toán thật. */
     CircuitBreaker.State paymentState() { return paymentCb.getState(); }
 
     // ---------- tổng hợp ----------
 
     public Status status() {
-        Map<String, Long> calls = new java.util.TreeMap<>();
-        paymentCounters.forEach((k, c) -> calls.put(k, (long) c.count()));
-        return new Status(latency.get(), error.get(), leakedBytes.get() / MB, leakCapBytes() / MB, gcActive(),
-                sleepers.size(), dbHolders.get(), fakeGateway.settings(), paymentCb.getState().name(), calls);
+        return new Status(latency.get(), error.get(), leakedBytes.get() / MB, leakCapBytes() / MB,
+                sleepers.size(), dbHolders.get(), dbPoolMax(), paymentCb.getState().name());
     }
 
-    /** Tắt mọi sự cố, giải phóng bộ nhớ/luồng/kết nối, đóng lại mạch thanh toán. */
+    int dbPoolMax() {
+        try {
+            return dataSource != null && dataSource.isWrapperFor(com.zaxxer.hikari.HikariDataSource.class)
+                    ? dataSource.unwrap(com.zaxxer.hikari.HikariDataSource.class).getMaximumPoolSize() : 0;
+        } catch (java.sql.SQLException e) {
+            return 0;
+        }
+    }
+
+    /** Tắt mọi sự cố, giải phóng bộ nhớ/luồng/kết nối. Mạch thanh toán tự hồi phục khi cổng ổn (không ép đóng). */
     public void reset() {
         latency.set(null);
         error.set(null);
         releaseLeak();
-        gcUntil = Instant.EPOCH;
         sleepers.forEach(Thread::interrupt);
         for (Statement st : dbStatements) {
             try { st.cancel(); } catch (Exception ignored) { }
         }
-        Thread p = paymentBurst;
-        if (p != null) p.interrupt();
-        fakeGateway.configure(new PaymentSettings(0, 0, 0));
-        paymentCb.reset();
         log.warn("CHAOS: đã reset mọi sự cố");
     }
 }

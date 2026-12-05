@@ -2,7 +2,6 @@ package vn.shop.perfume.chaos;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -60,15 +59,9 @@ class ChaosServiceTest {
     }
 
     @Test
-    void failingFakeGatewayOpensPaymentCircuitAndResetClosesIt() {
-        chaos.setPayment(new ChaosService.PaymentSettings(100, 0, 0));
-        for (int i = 0; i < 5; i++) assertThat(chaos.callPaymentOnce()).isEqualTo("failed");
-        assertThat(chaos.paymentState()).isEqualTo(CircuitBreaker.State.OPEN);
-        assertThat(chaos.callPaymentOnce()).as("mạch mở: không gọi cổng").isEqualTo("rejected");
-        assertThat(chaos.status().paymentCalls()).containsEntry("failed", 5L).containsEntry("rejected", 1L);
-
-        chaos.reset();
-        assertThat(chaos.paymentState()).isEqualTo(CircuitBreaker.State.CLOSED);
-        assertThat(chaos.callPaymentOnce()).isEqualTo("ok");
+    void statusShowsRealPaymentCircuit() {
+        assertThat(chaos.status().paymentCircuit()).isEqualTo("CLOSED");
+        cbs.circuitBreaker("payment").transitionToOpenState();
+        assertThat(chaos.status().paymentCircuit()).as("đọc đúng mạch của adapter thanh toán thật").isEqualTo("OPEN");
     }
 }
