@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/auth";
+import { api, download } from "@/lib/auth";
 import { formatVnd } from "@/lib/api";
 import Icon from "@/components/Icon";
 import { Card, EmptyState, PageHeader } from "@/components/admin/ui";
@@ -24,6 +24,21 @@ export default function Dashboard() {
   const [top, setTop] = useState<Top[] | null>(null);
   const [low, setLow] = useState<Low[] | null>(null);
   const [hover, setHover] = useState<number | null>(null);
+  const [exporting, setExporting] = useState<"xlsx" | "pdf" | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  // Xuất báo cáo cùng khoảng ngày đang xem (Excel: Apache POI, PDF: OpenPDF ở backend)
+  async function exportReport(kind: "xlsx" | "pdf") {
+    const to = new Date(); const from = new Date(); from.setDate(to.getDate() - (range - 1));
+    setExporting(kind); setExportError(null);
+    try {
+      await download(`/admin/reports/revenue.${kind}?from=${ymd(from)}&to=${ymd(to)}`, `doanh-thu_${ymd(from)}_${ymd(to)}.${kind}`);
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : "Không xuất được báo cáo");
+    } finally {
+      setExporting(null);
+    }
+  }
 
   useEffect(() => {
     api<Summary>("/admin/dashboard/summary").then(setS).catch(() => {});
@@ -58,12 +73,23 @@ export default function Dashboard() {
       </div>
 
       <Card title={`Doanh thu ${range} ngày`} actions={
-        <span className="tabs-mini" role="tablist" aria-label="Khoảng thời gian">
-          {RANGES.map((r) => (
-            <button key={r} type="button" role="tab" aria-selected={range === r} className={`btn-sm${range === r ? " primary" : " outline"}`} onClick={() => setRange(r)}>{r} ngày</button>
-          ))}
+        <span className="report-actions">
+          <span className="tabs-mini" role="tablist" aria-label="Khoảng thời gian">
+            {RANGES.map((r) => (
+              <button key={r} type="button" role="tab" aria-selected={range === r} className={`btn-sm${range === r ? " primary" : " outline"}`} onClick={() => setRange(r)}>{r} ngày</button>
+            ))}
+          </span>
+          <span className="tabs-mini" aria-label="Xuất báo cáo">
+            <button type="button" className="btn-sm outline" disabled={exporting !== null} onClick={() => exportReport("xlsx")}>
+              <Icon name="download" /> {exporting === "xlsx" ? "Đang xuất…" : "Excel"}
+            </button>
+            <button type="button" className="btn-sm outline" disabled={exporting !== null} onClick={() => exportReport("pdf")}>
+              <Icon name="download" /> {exporting === "pdf" ? "Đang xuất…" : "PDF"}
+            </button>
+          </span>
         </span>
       }>
+        {exportError && <p className="error" role="alert">{exportError}</p>}
         {days === null ? <div className="loading" role="status">Đang tải…</div> : (
           <>
             <p className="muted small" style={{ margin: "0 0 12px" }}>

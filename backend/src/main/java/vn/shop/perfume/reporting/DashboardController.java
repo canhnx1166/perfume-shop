@@ -4,6 +4,10 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,8 +18,9 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "Dashboard (admin)")
 class DashboardController {
     private final DashboardService svc;
+    private final RevenueReportExporter exporter;
 
-    DashboardController(DashboardService svc) { this.svc = svc; }
+    DashboardController(DashboardService svc, RevenueReportExporter exporter) { this.svc = svc; this.exporter = exporter; }
 
     @GetMapping("/dashboard/summary")
     DashboardService.Summary summary() { return svc.summary(); }
@@ -38,5 +43,25 @@ class DashboardController {
     @GetMapping("/reports/low-stock")
     List<DashboardService.LowStock> lowStock(@RequestParam(required = false) Integer threshold) {
         return svc.lowStock(threshold);
+    }
+
+    /** Excel doanh thu theo ngày + top sản phẩm (Apache POI). */
+    @GetMapping("/reports/revenue.xlsx")
+    ResponseEntity<byte[]> revenueXlsx(@RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return file(exporter.xlsx(from, to), "doanh-thu_" + from + "_" + to + ".xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    }
+
+    /** PDF doanh thu (OpenPDF, font nhúng có dấu tiếng Việt). */
+    @GetMapping("/reports/revenue.pdf")
+    ResponseEntity<byte[]> revenuePdf(@RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return file(exporter.pdf(from, to), "doanh-thu_" + from + "_" + to + ".pdf", MediaType.APPLICATION_PDF_VALUE);
+    }
+
+    private static ResponseEntity<byte[]> file(byte[] body, String name, String type) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(type))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(name).build().toString())
+                .body(body);
     }
 }

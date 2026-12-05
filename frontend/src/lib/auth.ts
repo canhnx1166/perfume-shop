@@ -59,6 +59,28 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   return body as T;
 }
 
+/** Tải file từ API cần đăng nhập (Excel/PDF): fetch kèm token rồi lưu bằng thẻ <a download>. */
+export async function download(path: string, filename: string): Promise<void> {
+  const doFetch = () => {
+    const a = getAuth();
+    return fetch(`/api/v1${path}`, { headers: a ? { Authorization: `Bearer ${a.accessToken}` } : {} });
+  };
+  let res = await doFetch();
+  if (res.status === 401 && getAuth() && (await refresh())) res = await doFetch();
+  if (!res.ok) {
+    const body = await res.json().catch(() => undefined);
+    throw new ApiError(res.status, body?.detail ?? `Lỗi ${res.status}`, body);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 export async function login(email: string, password: string) {
   const b = await api<Stored & { user: AuthUser }>("/auth/login", { method: "POST", json: { email, password } });
   setAuth({ accessToken: b.accessToken, refreshToken: b.refreshToken, user: b.user });

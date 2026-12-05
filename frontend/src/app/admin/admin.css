@@ -289,3 +289,7 @@
 .admin-shell .split-even > .panel { margin: 0; }
 .admin-shell .tabs-mini { display: inline-flex; gap: 6px; }
 @media (max-width: 1100px) { .admin-shell .split-even { grid-template-columns: 1fr; } }
+
+/* Nút xuất Excel/PDF cạnh chọn khoảng ngày */
+.admin-shell .report-actions { display: inline-flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.admin-shell .report-actions .icon { width: 15px; height: 15px; }

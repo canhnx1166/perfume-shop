@@ -57,8 +57,12 @@ public class DashboardService {
 
     public List<TopProduct> topProducts(int days, int limit) {
         LocalDate today = today();
+        return topProducts(today.minusDays(Math.clamp(days, 1, 365) - 1L), today, limit);
+    }
+
+    public List<TopProduct> topProducts(LocalDate from, LocalDate to, int limit) {
         return jdbc.sql("SELECT product_name, sku, qty, revenue FROM fn_top_products(:f, :t, :l)")
-                .param("f", today.minusDays(Math.clamp(days, 1, 365) - 1L)).param("t", today).param("l", Math.clamp(limit, 1, 50))
+                .param("f", from).param("t", to).param("l", Math.clamp(limit, 1, 50))
                 .query((rs, i) -> new TopProduct(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getLong(4))).list();
     }
 
