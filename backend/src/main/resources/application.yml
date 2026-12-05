@@ -22,6 +22,14 @@ spring:
     multipart:
       max-file-size: 5MB
       max-request-size: 6MB
+  modulith:
+    events:
+      # bảng event_publication tạo bằng Flyway V4, không để Modulith tự tạo
+      jdbc:
+        schema-initialization:
+          enabled: false
+      # sự kiện chưa xử lý xong (listener lỗi / app tắt) được gửi lại khi khởi động
+      republish-outstanding-events-on-restart: true
 
 app:
   jwt:

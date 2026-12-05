@@ -9,6 +9,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -41,14 +42,16 @@ public class OrderService {
     private final JsonMapper json;
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
+    private final ApplicationEventPublisher events;
     private final SecureRandom random = new SecureRandom();
 
     OrderService(OrderRepository orders, VariantLookup variants, InventoryService inventory, PromotionService promotions,
                  CartService carts, ShippingProperties shipping, JsonMapper json, JdbcClient jdbc,
-                 PlatformTransactionManager txm) {
+                 PlatformTransactionManager txm, ApplicationEventPublisher events) {
         this.orders = orders; this.variants = variants; this.inventory = inventory; this.promotions = promotions;
         this.carts = carts; this.shipping = shipping; this.json = json; this.jdbc = jdbc;
         this.tx = new TransactionTemplate(txm);
+        this.events = events;
     }
 
     public record PlaceResult(OrderView order, boolean replayed) {}
@@ -143,6 +146,10 @@ public class OrderService {
         if (code != null) promotions.recordUsage(code, order.getId(), req.customerPhone());
         history(order.getId(), null, order.getStatus(), "Khách đặt đơn", CurrentUser.subject().orElse("guest"));
         if (req.cartId() != null) carts.clear(req.cartId());
+        // Lưu vào event_publication cùng transaction; listener (n8n, báo cáo...) chạy sau khi commit
+        events.publishEvent(new OrderEvents.OrderPlaced(order.getCode(), order.getCustomerName(), order.getCustomerPhone(),
+                order.getTotal(), order.getCouponCode(), order.getItems().stream()
+                .map(i -> new OrderEvents.Line(i.getSkuSnapshot(), i.getProductNameSnapshot(), i.getQty(), i.getUnitPrice())).toList()));
         return toView(order);
     }
 
@@ -252,6 +259,9 @@ public class OrderService {
             o.moveTo(next);
         }
         history(o.getId(), from, next, note, actor);
+        events.publishEvent(next == OrderStatus.CANCELLED
+                ? new OrderEvents.OrderCancelled(o.getCode(), note, actor)
+                : new OrderEvents.OrderStatusChanged(o.getCode(), from, next));
         return toView(o);
     }
 
