@@ -1,0 +1,149 @@
+{
+  "id": "perfumeDaily0001",
+  "name": "Shop - tóm tắt doanh thu 21:00",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "nodes": [
+    {
+      "id": "1d1b8a4e-0201-4c1a-9a00-000000000201",
+      "name": "Mỗi ngày 21:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 21 * * *"
+            }
+          ]
+        }
+      },
+      "notes": "Cron 0 21 * * * theo giờ Việt Nam",
+      "notesInFlow": true
+    },
+    {
+      "id": "1d1b8a4e-0202-4c1a-9a00-000000000202",
+      "name": "Lấy báo cáo từ backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "url": "={{ $env.SHOP_API_URL }}/api/v1/integration/n8n/daily-report",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Webhook-Secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "notes": "GET daily-report, xác thực bằng X-Webhook-Secret",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "1d1b8a4e-0203-4c1a-9a00-000000000203",
+      "name": "Soạn tóm tắt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a2031",
+              "name": "subject",
+              "type": "string",
+              "value": "=[Shop] Doanh thu {{ $json.date }}"
+            },
+            {
+              "id": "a2032",
+              "name": "message",
+              "type": "string",
+              "value": "=📊 Tổng kết {{ $json.date }}\nDoanh thu: {{ Number($json.summary.revenueToday).toLocaleString('vi-VN') }} đ ({{ $json.summary.ordersToday }} đơn)\nLãi gộp: {{ Number($json.summary.grossProfitToday).toLocaleString('vi-VN') }} đ\nĐơn chờ xử lý: {{ $json.summary.pendingOrders }}\n30 ngày: {{ Number($json.summary.revenue30d).toLocaleString('vi-VN') }} đ / {{ $json.summary.orders30d }} đơn\nBán chạy hôm nay: {{ ($json.topProducts || []).length ? $json.topProducts.map(p => p.name + ' (' + p.qty + ')').join(', ') : 'chưa có' }}\nSắp hết hàng: {{ ($json.lowStock || []).length ? $json.lowStock.slice(0, 10).map(s => s.sku + ' còn ' + s.stockQty).join(', ') : 'không có' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Biến JSON báo cáo thành tin nhắn",
+      "notesInFlow": true
+    },
+    {
+      "id": "1d1b8a4e-0204-4c1a-9a00-000000000204",
+      "name": "Gửi thông báo",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": "perfumeNotify001",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "notes": "Gọi workflow con 'Shop - gửi thông báo' (Telegram + Gmail). Credential chỉ cần cài ở workflow con.",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Mỗi ngày 21:00": {
+      "main": [
+        [
+          {
+            "node": "Lấy báo cáo từ backend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy báo cáo từ backend": {
+      "main": [
+        [
+          {
+            "node": "Soạn tóm tắt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Soạn tóm tắt": {
+      "main": [
+        [
+          {
+            "node": "Gửi thông báo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {}
+}

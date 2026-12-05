@@ -56,6 +56,8 @@ class SecurityConfig {
                 .requestMatchers("/api/v1/payments/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/orders", "/api/v1/orders/quote").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/orders/*").permitAll()
+                // báo cáo cho n8n: controller tự kiểm header X-Webhook-Secret
+                .requestMatchers(HttpMethod.GET, "/api/v1/integration/n8n/**").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "STAFF")
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(jwtAuthConverter()))

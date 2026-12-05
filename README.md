@@ -157,7 +157,6 @@ Phong cách tối giản, nhiều khoảng trắng: nền ngà, chữ nâu espre
 
 ## Chưa làm (các sprint sau)
 
-- Gắn kênh thông báo thật (Telegram/Gmail/Sheet) vào workflow n8n mẫu: hiện workflow mới soạn nội dung tin, chưa gửi đi đâu
 - Materialized view cho báo cáo lớn
 - 2FA admin; token đăng nhập đang lưu ở localStorage (rủi ro XSS), trước go-live nên chuyển refresh token sang cookie HttpOnly
 - Chat người bán, nhiều người bán (multi-vendor), ví/xu, mini-game: không làm vì shop chỉ có 1 người bán
@@ -200,7 +199,7 @@ docker compose -f docker-compose.infra.yml up -d
 | MinIO | API `localhost:9000`, console http://localhost:9001 | `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`; bucket `perfume-images` do backend tự tạo (đọc công khai chỉ GetObject) |
 | Prometheus | http://localhost:9090 | đọc `host.docker.internal:8080` và `:8081` `/actuator/prometheus` bằng Basic `prometheus:METRICS_PASSWORD` |
 | Grafana | http://localhost:3002 | `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`; datasource Prometheus + dashboard **Perfume API** dựng sẵn |
-| n8n | http://localhost:5678 | lần đầu tự tạo tài khoản owner; workflow mẫu `n8n/workflows/perfume-orders.json` nạp bằng `scripts\n8n-import.ps1`, nhận `POST /webhook/perfume-orders` (kiểm header `X-Webhook-Secret` = `N8N_WEBHOOK_SECRET`) |
+| n8n | http://localhost:5678 | lần đầu tự tạo tài khoản owner; 3 workflow mẫu (thông báo đơn hàng/sắp hết hàng, tóm tắt doanh thu 21:00 qua Telegram + Gmail) trong `n8n/workflows/`, nạp bằng `scripts\n8n-import.ps1`, cài đặt xem `n8n/HUONG-DAN.md` |
 
 Backend profile `dev` tự đọc `../.env` (biến môi trường của IntelliJ/terminal vẫn ưu tiên), nên khi `.env` có
 `CACHE_TYPE=redis`, `RATE_LIMIT_BACKEND=redis`, `STORAGE_TYPE=s3` thì backend dùng Redis/MinIO.

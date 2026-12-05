@@ -1,6 +1,7 @@
-﻿# Nạp (hoặc nạp lại) workflow mẫu n8n/workflows/*.json vào container n8n, bật chạy rồi khởi động lại n8n.
+﻿# Nạp (hoặc nạp lại) workflow mẫu n8n/workflows/*.json vào container n8n rồi thử bật (publish) từng cái.
 # Chạy: powershell -ExecutionPolicy Bypass -File scripts\n8n-import.ps1
-# Lưu ý: nạp lại sẽ ghi đè các chỉnh sửa trong giao diện n8n của workflow cùng id.
+# Lưu ý: nạp lại sẽ ghi đè chỉnh sửa trong giao diện n8n của workflow cùng id, kể cả credential đã chọn trong node.
+# Workflow có node Telegram/Gmail chỉ bật được sau khi chọn credential trong giao diện; script báo lại và bỏ qua.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $compose = Join-Path $root 'docker-compose.infra.yml'
@@ -16,11 +17,20 @@ while (-not $ok -and (Get-Date) -lt $deadline) {
 if (-not $ok) { throw 'n8n chưa sẵn sàng sau 3 phút, xem: docker compose -f docker-compose.infra.yml logs n8n' }
 docker compose -f $compose exec -T n8n n8n import:workflow --separate --input=/workflows
 if ($LASTEXITCODE -ne 0) { throw 'Nạp workflow thất bại' }
-foreach ($f in Get-ChildItem (Join-Path $root 'n8n\workflows') -Filter *.json) {
-    $id = (Get-Content $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).id
-    docker compose -f $compose exec -T n8n n8n publish:workflow --id=$id
-    if ($LASTEXITCODE -ne 0) { throw "Bật workflow $id thất bại" }
+
+# Bật workflow con (không gọi workflow khác) trước: n8n từ chối bật workflow gọi tới workflow con chưa bật
+$wfs = Get-ChildItem (Join-Path $root 'n8n\workflows') -Filter *.json | ForEach-Object {
+    $wf = Get-Content $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+    [pscustomobject]@{ Id = $wf.id; Name = $wf.name; Caller = [bool]($wf.nodes | Where-Object { $_.type -eq 'n8n-nodes-base.executeWorkflow' }) }
+} | Sort-Object Caller
+$pending = @()
+$ErrorActionPreference = 'Continue'   # PowerShell 5.1 coi stderr của lệnh ngoài là lỗi khi đang 'Stop'
+foreach ($w in $wfs) {
+    docker compose -f $compose exec -T n8n n8n publish:workflow --id=$($w.Id) 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { $pending += $w.Name }
 }
-# Khởi động lại để chắc chắn webhook đã đăng ký (n8n đang chạy cũng tự áp dụng sau ít giây)
-docker compose -f $compose restart n8n
-Write-Host 'Xong. Webhook: http://localhost:5678/webhook/perfume-orders'
+if ($pending.Count) {
+    Write-Warning ("Chưa bật được (cần chọn credential trong node rồi bấm Publish ở http://localhost:5678): " + ($pending -join '; '))
+} else {
+    Write-Host 'Đã bật tất cả workflow.'
+}

@@ -1,0 +1,87 @@
+{
+  "id": "perfumeNotify001",
+  "name": "Shop - gửi thông báo (Telegram + Gmail)",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "nodes": [
+    {
+      "id": "1d1b8a4e-0101-4c1a-9a00-000000000101",
+      "name": "Khi workflow khác gọi",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {},
+      "notes": "Nhận {subject, message} từ workflow gọi tới",
+      "notesInFlow": true
+    },
+    {
+      "id": "1d1b8a4e-0102-4c1a-9a00-000000000102",
+      "name": "Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        200
+      ],
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "notes": "Chọn credential Telegram (token bot). Chat ID lấy từ TELEGRAM_CHAT_ID trong .env",
+      "notesInFlow": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "1d1b8a4e-0103-4c1a-9a00-000000000103",
+      "name": "Gmail (SMTP)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        260,
+        400
+      ],
+      "parameters": {
+        "fromEmail": "={{ $env.SHOP_NOTIFY_EMAIL }}",
+        "toEmail": "={{ $env.SHOP_NOTIFY_EMAIL }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.message }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "notes": "Chọn credential SMTP Gmail (smtp.gmail.com, mật khẩu ứng dụng). Gửi tới SHOP_NOTIFY_EMAIL",
+      "notesInFlow": true,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Khi workflow khác gọi": {
+      "main": [
+        [
+          {
+            "node": "Telegram",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Gmail (SMTP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {}
+}

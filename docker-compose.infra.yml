@@ -113,11 +113,16 @@ services:
       # Workflow mẫu so header X-Webhook-Secret với biến này qua $env, nên cho phép node đọc biến môi trường
       N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?Đặt N8N_WEBHOOK_SECRET trong .env}
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      # Workflow mẫu: nơi nhận thông báo và địa chỉ backend (backend chạy trên máy, ngoài Docker)
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      SHOP_NOTIFY_EMAIL: ${SHOP_NOTIFY_EMAIL:-}
+      SHOP_API_URL: ${SHOP_API_URL:-http://host.docker.internal:8080}
       EXECUTIONS_DATA_PRUNE: "true"
       EXECUTIONS_DATA_MAX_AGE: "168"   # giữ lịch sử chạy 7 ngày
     volumes:
       - n8n-data:/home/node/.n8n
       - ./n8n/workflows:/workflows:ro
+    extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["127.0.0.1:5678:5678"]
     restart: unless-stopped
 

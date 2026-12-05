@@ -15,12 +15,13 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import vn.shop.perfume.inventory.LowStockDetected;
 import vn.shop.perfume.order.OrderEvents.OrderCancelled;
 import vn.shop.perfume.order.OrderEvents.OrderPaid;
 import vn.shop.perfume.order.OrderEvents.OrderPlaced;
 
 /**
- * Đẩy sự kiện đơn hàng sang n8n (ví dụ: nhắn Telegram/Zalo cho shop, ghi Google Sheet).
+ * Đẩy sự kiện đơn hàng và hàng sắp hết sang n8n (ví dụ: nhắn Telegram/Zalo cho shop, ghi Google Sheet).
  * Chỉ bật khi có N8N_WEBHOOK_URL. Chạy qua Event Publication Registry: gửi lỗi (sau retry) thì sự kiện
  * vẫn ở trạng thái chưa hoàn tất và được gửi lại khi khởi động lại, không mất thông báo.
  */
@@ -65,6 +66,9 @@ class N8nOrderWebhook {
 
     @ApplicationModuleListener
     void on(OrderCancelled e) { send("order.cancelled", e.code(), e); }
+
+    @ApplicationModuleListener
+    void on(LowStockDetected e) { send("inventory.low_stock", e.sku(), e); }
 
     void send(String event, String code, Object payload) {
         Map<String, Object> body = new LinkedHashMap<>();

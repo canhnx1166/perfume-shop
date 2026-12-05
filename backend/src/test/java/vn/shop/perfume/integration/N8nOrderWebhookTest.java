@@ -17,6 +17,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import vn.shop.perfume.inventory.LowStockDetected;
 import vn.shop.perfume.order.OrderEvents.Line;
 import vn.shop.perfume.order.OrderEvents.OrderPlaced;
 
@@ -47,6 +48,17 @@ class N8nOrderWebhookTest {
         server.expect(ExpectedCount.times(3), requestTo(URL)).andRespond(withServerError());
         var hook = new N8nOrderWebhook(b.build(), URL, CircuitBreakerRegistry.ofDefaults(), retries());
         assertThatThrownBy(() -> hook.on(event)).isInstanceOf(Exception.class);
+        server.verify();
+    }
+
+    @Test
+    void postsLowStockEvent() {
+        RestClient.Builder b = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(b).build();
+        server.expect(requestTo(URL))
+                .andExpect(content().json("{\"event\":\"inventory.low_stock\",\"data\":{\"sku\":\"SKU1\",\"stockQty\":2,\"threshold\":5}}"))
+                .andRespond(withSuccess());
+        new N8nOrderWebhook(b.build(), URL, CircuitBreakerRegistry.ofDefaults(), retries()).on(new LowStockDetected(7, "SKU1", 2, 5));
         server.verify();
     }
 }
