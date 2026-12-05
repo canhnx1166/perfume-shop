@@ -47,7 +47,9 @@ class N8nOrderWebhook {
     }
 
     private static RestClient.Builder withTimeouts(RestClient.Builder builder, String secret) {
-        HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+        // HTTP/1.1: mặc định JDK client gửi Upgrade h2c qua http://, n8n trả 404 cho kiểu yêu cầu đó
+        HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(Duration.ofSeconds(3)).build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);
         factory.setReadTimeout(Duration.ofSeconds(5));
         RestClient.Builder b = builder.clone().requestFactory(factory);

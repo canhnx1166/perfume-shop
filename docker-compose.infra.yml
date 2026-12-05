@@ -8,6 +8,7 @@
 #   Grafana       http://localhost:3002 (3000/3001 là web Next.js)
 #   Loki          127.0.0.1:3100   (log backend, Alloy đọc backend/logs/*.json)
 #   Tempo         127.0.0.1:3200, OTLP 127.0.0.1:4318 (trace, khi backend bật OTEL_TRACES_ENABLED=true)
+#   n8n           http://localhost:5678 (tự động hóa, nhận webhook đơn hàng từ backend)
 name: perfume-infra
 
 services:
@@ -95,6 +96,31 @@ services:
     ports: ["127.0.0.1:3200:3200", "127.0.0.1:4318:4318"]
     restart: unless-stopped
 
+  # n8n nhận sự kiện đơn hàng từ backend (N8N_WEBHOOK_URL=http://localhost:5678/webhook/perfume-orders).
+  # Dữ liệu (SQLite, khóa mã hóa credential) nằm trong volume n8n-data. Lần đầu mở http://localhost:5678 để tạo tài khoản owner.
+  # Nạp workflow mẫu: powershell -ExecutionPolicy Bypass -File scripts\n8n-import.ps1
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://localhost:5678/
+      GENERIC_TIMEZONE: Asia/Ho_Chi_Minh
+      TZ: Asia/Ho_Chi_Minh
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      # Workflow mẫu so header X-Webhook-Secret với biến này qua $env, nên cho phép node đọc biến môi trường
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:?Đặt N8N_WEBHOOK_SECRET trong .env}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"   # giữ lịch sử chạy 7 ngày
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    ports: ["127.0.0.1:5678:5678"]
+    restart: unless-stopped
+
   # Chỉ dùng khi giả lập sự cố (docker compose -f docker-compose.infra.yml --profile chaos up -d payment-stub):
   # backend chạy PAYMENT_PROVIDER=payos, PAYOS_ENDPOINT=http://localhost:9099 -> adapter PayOS thật + circuit breaker thật.
   # Đổi trạng thái bằng scripts/chaos-demo.ps1: ok | error (HTTP 500) | dừng container (không kết nối được).
@@ -117,3 +143,4 @@ volumes:
   loki-data: {}
   alloy-data: {}
   tempo-data: {}
+  n8n-data: {}

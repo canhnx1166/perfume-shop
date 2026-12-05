@@ -1,0 +1,202 @@
+{
+  "id": "perfumeOrders001",
+  "name": "Perfume shop - sự kiện đơn hàng",
+  "active": false,
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Ho_Chi_Minh" },
+  "nodes": [
+    {
+      "id": "1d1b8a4e-0001-4c1a-9a00-000000000001",
+      "name": "Webhook đơn hàng",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "5b7f6a52-3c0e-4f8e-9d4a-7e3c1f2a9b10",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "perfume-orders",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "1d1b8a4e-0002-4c1a-9a00-000000000002",
+      "name": "Đúng secret?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $env.N8N_WEBHOOK_SECRET }}",
+              "rightValue": "",
+              "operator": { "type": "string", "operation": "notEmpty", "singleValue": true }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.headers['x-webhook-secret'] }}",
+              "rightValue": "={{ $env.N8N_WEBHOOK_SECRET }}",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1d1b8a4e-0003-4c1a-9a00-000000000003",
+      "name": "Trả 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [440, 460],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"error\": \"unauthorized\" }",
+        "options": { "responseCode": 401 }
+      }
+    },
+    {
+      "id": "1d1b8a4e-0004-4c1a-9a00-000000000004",
+      "name": "Trả 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [440, 200],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"ok\": true }",
+        "options": {}
+      }
+    },
+    {
+      "id": "1d1b8a4e-0005-4c1a-9a00-000000000005",
+      "name": "Theo loại sự kiện",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [660, 200],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+                "conditions": [
+                  { "id": "s1", "leftValue": "={{ $json.body.event }}", "rightValue": "order.placed", "operator": { "type": "string", "operation": "equals" } }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Đơn mới"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+                "conditions": [
+                  { "id": "s2", "leftValue": "={{ $json.body.event }}", "rightValue": "order.paid", "operator": { "type": "string", "operation": "equals" } }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Đã thanh toán"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+                "conditions": [
+                  { "id": "s3", "leftValue": "={{ $json.body.event }}", "rightValue": "order.cancelled", "operator": { "type": "string", "operation": "equals" } }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Đã hủy"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1d1b8a4e-0006-4c1a-9a00-000000000006",
+      "name": "Tin đơn mới",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [900, 40],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "m1", "name": "orderCode", "value": "={{ $json.body.data.code }}", "type": "string" },
+            { "id": "m2", "name": "message", "type": "string",
+              "value": "=🛒 Đơn mới {{ $json.body.data.code }}\nKhách: {{ $json.body.data.customerName }} - {{ $json.body.data.customerPhone }}\nHàng: {{ ($json.body.data.items || []).map(i => i.qty + ' x ' + i.name).join(', ') }}\nTổng: {{ Number($json.body.data.total).toLocaleString('vi-VN') }} đ{{ $json.body.data.couponCode ? '\\nMã giảm giá: ' + $json.body.data.couponCode : '' }}" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1d1b8a4e-0007-4c1a-9a00-000000000007",
+      "name": "Tin đã thanh toán",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [900, 200],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "p1", "name": "orderCode", "value": "={{ $json.body.data.code }}", "type": "string" },
+            { "id": "p2", "name": "message", "type": "string",
+              "value": "=💰 Đơn {{ $json.body.data.code }} đã thanh toán {{ Number($json.body.data.amount).toLocaleString('vi-VN') }} đ qua {{ $json.body.data.provider }} (mã GD {{ $json.body.data.providerRef }})" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1d1b8a4e-0008-4c1a-9a00-000000000008",
+      "name": "Tin đã hủy",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [900, 360],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "x1", "name": "orderCode", "value": "={{ $json.body.data.code }}", "type": "string" },
+            { "id": "x2", "name": "message", "type": "string",
+              "value": "=❌ Đơn {{ $json.body.data.code }} bị hủy ({{ $json.body.data.by }}): {{ $json.body.data.reason }}" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1d1b8a4e-0009-4c1a-9a00-000000000009",
+      "name": "Gắn kênh thông báo ở đây",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1140, 200],
+      "notes": "Thay node này bằng Telegram / Gmail / Google Sheets... (cần credential của bạn). Trường message là nội dung tin nhắn.",
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Webhook đơn hàng": { "main": [[{ "node": "Đúng secret?", "type": "main", "index": 0 }]] },
+    "Đúng secret?": {
+      "main": [
+        [{ "node": "Trả 200", "type": "main", "index": 0 }],
+        [{ "node": "Trả 401", "type": "main", "index": 0 }]
+      ]
+    },
+    "Trả 200": { "main": [[{ "node": "Theo loại sự kiện", "type": "main", "index": 0 }]] },
+    "Theo loại sự kiện": {
+      "main": [
+        [{ "node": "Tin đơn mới", "type": "main", "index": 0 }],
+        [{ "node": "Tin đã thanh toán", "type": "main", "index": 0 }],
+        [{ "node": "Tin đã hủy", "type": "main", "index": 0 }]
+      ]
+    },
+    "Tin đơn mới": { "main": [[{ "node": "Gắn kênh thông báo ở đây", "type": "main", "index": 0 }]] },
+    "Tin đã thanh toán": { "main": [[{ "node": "Gắn kênh thông báo ở đây", "type": "main", "index": 0 }]] },
+    "Tin đã hủy": { "main": [[{ "node": "Gắn kênh thông báo ở đây", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {}
+}

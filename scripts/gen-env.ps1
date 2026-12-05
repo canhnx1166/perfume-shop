@@ -13,7 +13,7 @@ function New-Secret([int]$bytes = 24) {
 }
 
 $secretKeys = @{ 'DB_PASSWORD' = 24; 'JWT_SECRET' = 48; 'ADMIN_PASSWORD' = 18; 'REDIS_PASSWORD' = 24;
-                 'MINIO_ROOT_PASSWORD' = 24; 'GRAFANA_ADMIN_PASSWORD' = 18; 'METRICS_PASSWORD' = 24 }
+                 'MINIO_ROOT_PASSWORD' = 24; 'GRAFANA_ADMIN_PASSWORD' = 18; 'METRICS_PASSWORD' = 24; 'N8N_WEBHOOK_SECRET' = 24 }
 $out = foreach ($line in Get-Content $example -Encoding UTF8) {
     if ($line -match '^([A-Z_]+)=(.*)$' -and $secretKeys.ContainsKey($Matches[1]) -and ($Matches[2] -eq '' -or $Matches[2] -eq 'doi-mat-khau-nay')) {
         "$($Matches[1])=$(New-Secret $secretKeys[$Matches[1]])"
