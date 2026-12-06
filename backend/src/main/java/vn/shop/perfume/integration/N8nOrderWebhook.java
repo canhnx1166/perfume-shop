@@ -14,6 +14,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import vn.shop.perfume.inventory.LowStockDetected;
 import vn.shop.perfume.order.OrderEvents.OrderCancelled;
@@ -74,9 +75,23 @@ class N8nOrderWebhook {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("event", event);
         body.put("data", payload);
-        Runnable call = () -> client.post().uri(url).body(body).retrieve().toBodilessEntity();
+        HttpClientErrorException[] rejected = new HttpClientErrorException[1];
+        Runnable call = () -> {
+            try {
+                client.post().uri(url).body(body).retrieve().toBodilessEntity();
+            } catch (HttpClientErrorException ex) {
+                // 4xx (vd. 404 khi workflow chưa Publish): n8n vẫn sống, thử lại vô ích và không tính là lỗi mạch
+                rejected[0] = ex;
+            }
+        };
         // Retry bên ngoài circuit breaker: mạch mở thì thử lại cũng không gọi mạng
         retry.executeRunnable(() -> cb.executeRunnable(call));
+        if (rejected[0] != null) {
+            // Bỏ qua sự kiện, chỉ ghi một dòng WARN thay vì ném lỗi kèm stack trace dài
+            log.warn("n8n từ chối {} đơn {}: HTTP {} (workflow đã Publish chưa? {})",
+                    event, code, rejected[0].getStatusCode().value(), url);
+            return;
+        }
         log.debug("Đã gửi {} đơn {} sang n8n", event, code);
     }
 }

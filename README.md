@@ -13,6 +13,24 @@ docker compose up -d --build
 - Swagger UI: http://localhost:8080/swagger-ui.html (bấm Authorize, dán `accessToken` lấy từ `POST /api/v1/auth/login`)
 - Profile `dev` nạp 4 sản phẩm demo (`db/seed/R__demo_data.sql`). Đặt `SPRING_PROFILES_ACTIVE=prod` để không nạp.
 
+## Chạy sẵn hằng ngày không cần IntelliJ (máy dev Windows)
+
+`docker-compose.app.yml` chạy backend + frontend trong Docker, dùng PostgreSQL cài trên máy (5432, `shop/shop`)
+và hạ tầng của `docker-compose.infra.yml`. Container có `restart: unless-stopped`, nên chỉ cần Docker Desktop
+bật cùng Windows (Settings → General → "Start Docker Desktop when you sign in") là web tự chạy.
+
+| Việc | Lệnh (hoặc bấm đúp `scripts\app.cmd`) | Trong IntelliJ |
+|---|---|---|
+| Build lại từ mã mới và chạy | `scripts\app.cmd up` | Run "App Docker: build + chạy (3000 + 8080)" |
+| Tắt | `scripts\app.cmd down` | Run "App Docker: tắt" |
+| Debug backend trong IntelliJ | tự động: "PerfumeApi (dev)" chạy `app.cmd ide` trước khi khởi động | Run/Debug "PerfumeApi (dev)" |
+| Trả cổng 8080 về Docker | tắt backend IntelliJ, rồi `scripts\app.cmd api` | |
+| Xem trạng thái, log | `scripts\app.cmd status`, `scripts\app.cmd logs api` | |
+
+Web trong Docker gọi backend qua `host.docker.internal:8080`, tức là ai đang giữ cổng 8080 (container api hoặc
+IntelliJ) thì web dùng cái đó; web 3000 không phải tắt khi debug backend. Muốn sửa giao diện có hot reload thì
+`docker compose -f docker-compose.app.yml stop web` rồi `npm run dev` trong `frontend/`.
+
 ## Chạy không dùng Docker (Windows)
 
 1. Cài PostgreSQL 16/17 (bộ cài Windows đã có sẵn extension `unaccent`, `pg_trgm`). Tạo DB:

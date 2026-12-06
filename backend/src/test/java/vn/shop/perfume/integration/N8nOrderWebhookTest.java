@@ -52,6 +52,17 @@ class N8nOrderWebhookTest {
     }
 
     @Test
+    void clientErrorIsLoggedOnceWithoutRetryOrThrow() {
+        RestClient.Builder b = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(b).build();
+        server.expect(ExpectedCount.once(), requestTo(URL))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators
+                        .withStatus(org.springframework.http.HttpStatus.NOT_FOUND));
+        new N8nOrderWebhook(b.build(), URL, CircuitBreakerRegistry.ofDefaults(), retries()).on(event);
+        server.verify();
+    }
+
+    @Test
     void postsLowStockEvent() {
         RestClient.Builder b = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(b).build();
