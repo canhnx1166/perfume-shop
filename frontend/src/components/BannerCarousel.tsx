@@ -16,14 +16,20 @@ export default function BannerCarousel({ banners }: { banners: Banner[] }) {
   return (
     <div className="carousel" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
       aria-roledescription="carousel">
-      <Link href={b.linkUrl ?? "/tim-kiem"} className="slide"
-        style={{ background: b.imageUrl
-          ? `linear-gradient(90deg, rgb(55 43 33 / .82) 0%, rgb(55 43 33 / .55) 45%, transparent 80%), url(${b.imageUrl}) center/cover`
-          : "var(--brand)" }}>
+      <Link href={b.linkUrl ?? "/tim-kiem"} className="slide">
         <div className="slide-text">
+          <span className="slide-kicker">Bộ sưu tập · {String(i + 1).padStart(2, "0")}/{String(banners.length).padStart(2, "0")}</span>
           <h2>{b.title}</h2>
           {b.subtitle && <p>{b.subtitle}</p>}
-          <span className="slide-cta">Xem ngay →</span>
+          <span className="slide-cta">Xem ngay <span className="arrow" aria-hidden>→</span></span>
+        </div>
+        <div className="slide-media" aria-hidden>
+          <span className="slide-blob" />
+          {b.imageUrl && <>
+            {/* bản mờ lệch sang trái tạo hiệu ứng chuyển động (motion blur) */}
+            <span className="slide-ghost" style={{ backgroundImage: `url(${b.imageUrl})` }} />
+            <span className="slide-img" style={{ backgroundImage: `url(${b.imageUrl})` }} />
+          </>}
         </div>
       </Link>
       {banners.length > 1 && (

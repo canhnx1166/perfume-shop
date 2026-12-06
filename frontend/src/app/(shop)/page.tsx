@@ -69,15 +69,15 @@ export default async function Home() {
 
       {best.data && best.data.content.length > 0 && (
         <section className="panel">
-          <div className="panel-head"><h2 className="section-title">Bán chạy</h2><Link href="/tim-kiem?sort=best_selling" className="see-all">Xem tất cả ›</Link></div>
+          <div className="panel-head"><h2 className="section-title">Bán chạy</h2><Link href="/tim-kiem?sort=best_selling" className="see-all">Xem tất cả <span className="arrow" aria-hidden>→</span></Link></div>
           <div className="grid six">{best.data.content.map((p) => <ProductCard key={p.slug} p={p} />)}</div>
         </section>
       )}
 
       <section>
-        <h2 className="sticky-title">GỢI Ý HÔM NAY</h2>
+        <h2 className="sticky-title">Gợi ý hôm nay</h2>
         <div className="grid six">{fresh.data.content.map((p) => <ProductCard key={p.slug} p={p} />)}</div>
-        {fresh.data.totalPages > 1 && <div className="center"><Link className="button outline" href="/tim-kiem?sort=newest&page=1">Xem thêm</Link></div>}
+        {fresh.data.totalPages > 1 && <div className="center"><Link className="button outline" href="/tim-kiem?sort=newest&page=1">Xem thêm <span className="arrow" aria-hidden>→</span></Link></div>}
       </section>
     </div>
   );

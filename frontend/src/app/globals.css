@@ -3,22 +3,23 @@
    - Thang màu sinh trong không gian OKLCH: cùng một bậc (vd 700) có cùng độ sáng
      cảm nhận ở mọi hue, nên các màu "ngang hàng" với nhau. Hex là giá trị đã quy đổi
      về sRGB để chạy trên mọi trình duyệt.
-   - Tỷ lệ 60-30-10: trung tính (nền, chữ) · vang (thương hiệu, nút chính, giá) ·
+   - Tỷ lệ 60-30-10: trung tính (nền kem, chữ đen đậm) · hồng magenta (thương hiệu, nút chính, giá) ·
      vàng champagne (nhấn nhỏ: logo, sao, nhãn giảm giá).
    - Mọi cặp chữ/nền đã đo WCAG 2.2: chữ thường ≥ 4.5:1, chữ lớn và viền điều khiển ≥ 3:1.
      Quy tắc: KHÔNG đặt chữ trắng lên nền vàng/hồng nhạt; chữ trên nền nhạt dùng bậc 700–900.
    ===================================================================== */
 :root {
-  /* Vang — oklch(L 0.04–0.13 358) */
-  --wine-50: #fff3f7; --wine-100: #ffe5ed; --wine-200: #fecada; --wine-300: #eeabc1; --wine-400: #d586a1;
-  --wine-500: #bb6283; --wine-600: #9f4669; --wine-700: #813452; --wine-800: #67253f; --wine-900: #4a152b;
+  /* Hồng magenta (lan tím hồng) — điểm nhấn editorial. 500 = #E0218A chỉ dùng cho đồ họa/chữ lớn;
+     chữ thường và nền nút dùng 600 (#C4167F, chữ trắng 5.7:1) trở xuống. */
+  --pink-50: #fff0f7; --pink-100: #ffe0f0; --pink-200: #fcc0e0; --pink-300: #f594c9; --pink-400: #ea5eae;
+  --pink-500: #e0218a; --pink-600: #c4167f; --pink-700: #9c0f64; --pink-800: #760b4c; --pink-900: #4f0733;
   /* Vàng champagne — oklch(L 0.04–0.13 75) */
   --gold-50: #fef5e9; --gold-100: #ffe9cd; --gold-200: #f6d5a8; --gold-300: #e1ba83; --gold-400: #c79855;
   --gold-500: #ac771c; --gold-600: #8d5e03; --gold-700: #704a01; --gold-800: #573903;
   /* Trung tính ấm — oklch(L 0.005–0.008 75), cùng họ với vàng champagne.
      50 = Trắng ngà #FAF8F5 và 100 = Be sáng #F3EFEA do chủ shop chọn. */
   --neutral-0: #ffffff; --neutral-50: #faf8f5; --neutral-100: #f3efea; --neutral-200: #dedad5; --neutral-300: #c4c0bb;
-  --neutral-400: #a4a19c; --neutral-500: #86837e; --neutral-600: #6c6864; --neutral-700: #55524e; --neutral-800: #423f3b; --neutral-900: #2e2b27;
+  --neutral-400: #a4a19c; --neutral-500: #86837e; --neutral-600: #6c6864; --neutral-700: #55524e; --neutral-800: #2e2b27; --neutral-900: #14110f;
   /* Trạng thái (cùng bậc sáng với thang trên) */
   --success-50: #e5ffec; --success-600: #1f7c4a; --success-700: #106238;
   --danger-50: #fef4f3; --danger-600: #ac4039; --danger-700: #8b2f29;
@@ -28,15 +29,16 @@
   --bg: var(--neutral-50);             /* 60%: nền trang — Trắng ngà #FAF8F5 */
   --surface: var(--neutral-0);         /* thẻ, panel */
   --surface-2: var(--neutral-100);     /* nền khối xen kẽ: bảng, khung giá, thanh sắp xếp — Be sáng #F3EFEA */
-  --ink: var(--neutral-900);           /* chữ chính 12:1 trên nền */
+  --ink: var(--neutral-900);           /* chữ chính gần đen, ~17:1 trên nền */
   --ink-2: var(--neutral-600);         /* chữ phụ ≥ 4.8:1 trên mọi nền */
   --line: var(--neutral-200);          /* đường kẻ trang trí */
   --control-border: var(--neutral-500);/* viền ô nhập ≥ 3.3:1 */
-  --brand: var(--wine-700);            /* 30%: nút chính, link */
-  --brand-strong: var(--wine-800);     /* header, hover */
-  --brand-ink: var(--wine-600);        /* giá, chữ nhấn 5.9:1 */
-  --brand-tint: var(--wine-50);
-  --brand-tint-2: var(--wine-100);
+  --brand: var(--pink-600);            /* 30%: nút chính, link — chữ trắng 5.7:1 */
+  --brand-strong: var(--pink-700);     /* hover, sidebar quản trị */
+  --brand-ink: var(--pink-600);        /* giá, chữ nhấn ≥ 5.2:1 trên nền kem/hồng nhạt */
+  --brand-vivid: var(--pink-500);      /* chỉ đồ họa trang trí: vệt mờ, gạch chân, chấm */
+  --brand-tint: var(--pink-50);
+  --brand-tint-2: var(--pink-100);
   --accent: var(--gold-500);           /* 10%: sao, logo (chỉ đồ họa, không làm nền cho chữ trắng) */
   --accent-soft: var(--gold-300);
   --accent-ink: var(--gold-800);
@@ -45,10 +47,16 @@
   --ok: var(--success-700); --ok-soft: var(--success-50);
   --err: var(--danger-700); --err-soft: var(--danger-50);
   --warn: var(--gold-800); --warn-soft: var(--gold-50);
-  --focus: var(--wine-600);
+  --focus: var(--pink-600);
 
+  /* Typography editorial: tiêu đề sans-serif rất đậm, menu chữ nhỏ in hoa giãn chữ */
+  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --display-weight: 900; --display-tracking: -0.035em;
+  --eyebrow-size: 11px; --eyebrow-tracking: .18em;
+  --pill: 999px; --hairline: 1px solid var(--ink);
   --radius: 6px; --shadow: 0 1px 2px rgb(46 43 39 / .06), 0 0 0 1px rgb(46 43 39 / .05); --shadow-pop: 0 6px 20px rgb(46 43 39 / .16);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-body);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.45; }
@@ -121,7 +129,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ---------- header ---------- */
 .site-header { background: linear-gradient(180deg, var(--brand-strong), var(--brand)); color: var(--on-brand); position: sticky; top: 0; z-index: 50; }
-.site-header a:hover { color: var(--wine-100); }
+.site-header a:hover { color: var(--pink-100); }
 .topbar { font-size: 12.5px; }
 .topbar-inner { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; gap: 14px; }
 .topbar-inner > div, .topbar-inner nav { display: flex; gap: 14px; align-items: center; }
@@ -161,7 +169,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .mini-banner b { font-size: 18px; } .mini-banner span { font-size: 13px; }
 .mini-banner.a { background: var(--accent-tint); border-color: var(--gold-200); }
 .mini-banner.a b { color: var(--accent-ink); }
-.mini-banner.b { background: var(--brand-tint); border-color: var(--wine-200); }
+.mini-banner.b { background: var(--brand-tint); border-color: var(--pink-200); }
 .mini-banner.b b { color: var(--brand-strong); }
 .mini-banner:hover { color: var(--neutral-700); border-color: var(--brand-ink); }
 .carousel { position: relative; border-radius: var(--radius); overflow: hidden; min-height: 235px; background: var(--brand); }
@@ -219,8 +227,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .flash-card { flex: 0 0 170px; scroll-snap-align: start; text-align: center; }
 .flash-card p { margin: 6px 0; }
 .flash-card .price { font-size: 17px; }
-.bar { position: relative; height: 16px; border-radius: 8px; background: var(--wine-100); overflow: hidden; font-size: 10.5px; color: var(--wine-900); font-weight: 700; text-transform: uppercase; }
-.bar > span:first-child, .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--wine-300); }
+.bar { position: relative; height: 16px; border-radius: 8px; background: var(--pink-100); overflow: hidden; font-size: 10.5px; color: var(--pink-900); font-weight: 700; text-transform: uppercase; }
+.bar > span:first-child, .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--pink-300); }
 .bar > em { position: relative; z-index: 1; line-height: 16px; font-style: normal; display: block; }
 .flash-strip { background: linear-gradient(90deg, var(--brand), var(--brand-strong)); color: var(--on-brand); padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; border-radius: 4px 4px 0 0; }
 .flash-strip .countdown b, .flash-strip .countdown span > span { background: var(--surface); color: var(--brand); }
@@ -270,7 +278,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .description { white-space: pre-line; line-height: 1.7; }
 
 /* ---------- reviews ---------- */
-.rating-summary { display: flex; gap: 28px; align-items: center; background: var(--brand-tint); border: 1px solid var(--wine-200); padding: 18px 24px; margin-bottom: 14px; flex-wrap: wrap; }
+.rating-summary { display: flex; gap: 28px; align-items: center; background: var(--brand-tint); border: 1px solid var(--pink-200); padding: 18px 24px; margin-bottom: 14px; flex-wrap: wrap; }
 .avg { display: flex; flex-direction: column; align-items: center; color: var(--brand-ink); }
 .avg b { font-size: 28px; }
 .filters-inline { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -389,3 +397,149 @@ ul.assurance { list-style: none; padding-left: 0; }
 .dots button[aria-current="true"]::before { background: var(--neutral-0); }
 .wish { min-height: 24px; padding: 2px 0; }
 input[type=checkbox], input[type=radio] { width: 18px; height: 18px; margin: 3px; }
+
+/* =====================================================================
+   Phong cách editorial (nền kem, hồng magenta, chữ đen rất đậm)
+   Toàn bộ khối dưới đây chỉ dùng biến ở :root — muốn quay lại giao diện cũ thì xoá khối này
+   và đổi --brand/--pink-* ở trên.
+   ===================================================================== */
+body { -webkit-font-smoothing: antialiased; }
+main.container h1 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: clamp(26px, 3vw, 38px); line-height: 1.05; }
+.eyebrow, .slide-kicker { font-size: var(--eyebrow-size); letter-spacing: var(--eyebrow-tracking); text-transform: uppercase; font-weight: 600; }
+.price, .big-price { font-weight: 800; }
+
+/* nút: viền tròn mảnh, có mũi tên */
+button, .button { border-radius: var(--pill); }
+.primary { font-weight: 600; }
+.outline { background: transparent; border-color: var(--ink); color: var(--ink); }
+.outline:hover { background: var(--ink); color: var(--bg); }
+.arrow { display: inline-block; transition: transform .2s; }
+a:hover .arrow, button:hover .arrow { transform: translateX(4px); }
+.chip { border-radius: var(--pill); }
+.panel { box-shadow: none; border: 1px solid var(--line); border-radius: 0; }
+
+/* header: nền kem mờ, chữ đen, menu nhỏ in hoa */
+.site-header { background: rgb(250 248 245 / .92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: var(--ink); border-bottom: var(--hairline); }
+.site-header a:hover { color: var(--brand-ink); }
+.site-header :focus-visible { outline-color: var(--brand); }
+.topbar { font-size: var(--eyebrow-size); letter-spacing: var(--eyebrow-tracking); text-transform: uppercase; font-weight: 600; border-bottom: 1px solid var(--line); }
+.topbar-inner { padding: 8px 12px; }
+.account-menu .menu { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 400; border: var(--hairline); border-radius: 0; }
+.header-main { padding: 16px 12px; }
+.logo { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: uppercase; font-size: 26px; }
+.logo-mark { color: var(--brand-vivid); }
+.search { border: var(--hairline); border-radius: var(--pill); padding: 3px 3px 3px 10px; background: var(--surface); }
+.search:focus-within { box-shadow: 0 0 0 3px var(--brand-tint-2); border-color: var(--brand); }
+.search button { background: var(--ink); color: var(--bg); border-radius: var(--pill); padding: 8px 18px; }
+.search button:hover { background: var(--brand); }
+.suggest { border: var(--hairline); border-radius: 0; }
+.quick-links { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; color: var(--ink-2); opacity: 1; gap: 16px; margin-top: 8px; padding-left: 12px; }
+.cart-link { color: var(--ink); }
+.cart-link .icon { width: 28px; height: 28px; }
+.cart-count { background: var(--brand); color: var(--on-brand); border-color: var(--bg); }
+
+/* hero: banner kiểu tạp chí — chữ cực lớn bên trái, ảnh tràn khung bên phải + vệt mờ chuyển động */
+.hero { grid-template-columns: 1fr; gap: 0; margin: 10px 0 0; border-bottom: var(--hairline); }
+.carousel { min-height: 480px; border-radius: 0; background: var(--bg); }
+.slide { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: stretch; padding: 0; color: var(--ink); background: none; }
+.slide:hover { color: var(--ink); }
+.slide-text { position: relative; z-index: 2; padding: 48px 24px 64px 4px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+.slide-kicker { color: var(--brand-ink); margin-bottom: 18px; display: flex; align-items: center; gap: 10px; }
+.slide-kicker::before { content: ""; width: 28px; height: 2px; background: var(--brand-vivid); }
+.slide-text h2 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: uppercase; font-size: clamp(42px, 6vw, 88px); line-height: 1; margin: 0 0 18px; text-wrap: balance; }
+.slide-text p { margin: 0 0 28px; opacity: 1; color: var(--ink-2); font-size: 16px; max-width: 38ch; }
+.slide-cta { display: inline-flex; align-items: center; gap: 14px; background: transparent; color: var(--ink); border: var(--hairline); padding: 12px 14px 12px 24px; border-radius: var(--pill); font-size: var(--eyebrow-size); letter-spacing: var(--eyebrow-tracking); text-transform: uppercase; font-weight: 700; transition: background .2s, color .2s; }
+.slide-cta .arrow { width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-size: 14px; letter-spacing: 0; }
+.slide:hover .slide-cta { background: var(--ink); color: var(--bg); }
+.slide:hover .slide-cta .arrow { background: var(--brand); color: var(--on-brand); transform: translateX(4px); }
+.slide-media { position: relative; overflow: hidden; }
+.slide-blob { position: absolute; width: 75%; aspect-ratio: 1; left: -18%; top: 12%; border-radius: 50%; background: radial-gradient(circle, var(--brand-vivid) 0%, rgb(224 33 138 / .35) 45%, transparent 70%); filter: blur(36px); opacity: .75; }
+.slide-ghost, .slide-img { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.slide-ghost { filter: blur(16px) saturate(1.3); transform: translateX(-16%) scaleX(1.25); opacity: .55; mix-blend-mode: multiply; }
+.slide-img { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 28%); mask-image: linear-gradient(90deg, transparent 0, #000 28%); }
+.carousel .nav { background: var(--bg); color: var(--ink); border: var(--hairline); border-radius: 50% !important; width: 44px; height: 44px; padding: 0; font-size: 20px; }
+.nav.prev { left: 12px; } .nav.next { right: 12px; }
+.dots { justify-content: flex-start; left: 4px; bottom: 18px; }
+.dots button::before { background: rgb(20 17 15 / .25); width: 22px; height: 3px; border-radius: 2px; }
+.dots button[aria-current="true"]::before { background: var(--brand-vivid); }
+
+.hero-side { grid-template-rows: none; grid-template-columns: 1fr 1fr; gap: 0; }
+.mini-banner { border-radius: 0; border: 0; padding: 26px 96px 26px 28px; flex-direction: column; justify-content: center; align-items: flex-start; column-gap: 16px; position: relative; overflow: hidden; }
+.mini-banner b { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); text-transform: uppercase; font-size: clamp(24px, 2.6vw, 36px); line-height: 1; }
+.mini-banner span { font-size: var(--eyebrow-size); letter-spacing: var(--eyebrow-tracking); text-transform: uppercase; font-weight: 600; margin-top: 8px; }
+.mini-banner::after { content: "→"; position: absolute; right: 28px; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%; border: 1px solid currentColor; display: grid; place-items: center; font-size: 18px; transition: transform .2s; }
+.mini-banner:hover::after { transform: translate(4px, -50%); }
+.mini-banner.a, .mini-banner.a:hover { background: var(--ink); color: var(--bg); }
+.mini-banner.a b { color: var(--bg); }
+.mini-banner.b, .mini-banner.b:hover { background: var(--brand); color: var(--on-brand); }
+.mini-banner.b b { color: var(--on-brand); }
+
+/* trang chủ: các khối như trang tạp chí — kẻ mảnh, tiêu đề lớn */
+.coupon-strip { margin: 22px 0; }
+.coupon { border-radius: 0; box-shadow: none; border: var(--hairline); }
+.coupon-left { font-family: var(--font-display); font-weight: var(--display-weight); border-right-color: var(--bg); }
+.home .panel { background: transparent; border: 0; border-top: var(--hairline); padding: 28px 0 32px; margin: 0; }
+.section-title { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: -0.02em; text-transform: uppercase; color: var(--ink); font-size: clamp(26px, 3vw, 40px); line-height: 1; margin-bottom: 20px; }
+.panel-head .section-title { margin: 0; }
+.panel-head { margin-bottom: 20px; }
+.see-all { color: var(--ink); font-size: var(--eyebrow-size); letter-spacing: var(--eyebrow-tracking); text-transform: uppercase; font-weight: 700; border: var(--hairline); border-radius: var(--pill); padding: 9px 18px; }
+.see-all:hover { background: var(--ink); color: var(--bg); }
+.cat-grid { border-color: var(--ink); }
+.cat { border-color: var(--ink); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; font-size: 11.5px; padding: 22px 8px; background: transparent; }
+.cat:hover { box-shadow: none; background: var(--brand-tint); color: var(--ink); }
+.cat-icon { background: transparent; border: var(--hairline); color: var(--ink); transition: background .2s, color .2s; }
+.cat:hover .cat-icon { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.brand-chip { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; letter-spacing: .04em; border: var(--hairline); border-radius: var(--pill); padding: 12px 22px; font-size: 13px; }
+.brand-chip:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.sticky-title { top: 128px; background: var(--bg); color: var(--ink); text-align: left; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: -0.02em; text-transform: uppercase; font-size: clamp(26px, 3vw, 40px); line-height: 1; padding: 28px 0 18px; border-top: var(--hairline); border-bottom: 0; margin: 0 0 6px; }
+.sticky-title::after { content: ""; display: inline-block; width: .32em; height: .32em; border-radius: 50%; background: var(--brand-vivid); margin-left: .15em; }
+.home > section:last-child .center { margin-top: 24px; }
+
+/* flash sale */
+.flash-title { color: var(--ink); font-style: normal; font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: -0.02em; text-transform: uppercase; font-size: clamp(24px, 2.6vw, 34px); }
+.flash-title .icon { color: var(--brand-vivid); }
+.countdown b, .countdown span > span { border-radius: 0; }
+.bar { background: var(--pink-50); border: 1px solid var(--pink-200); }
+.bar > span:first-child, .bar .fill { background: var(--pink-300); }
+
+/* thẻ sản phẩm: phẳng, kẻ mảnh, ảnh tràn khung */
+.grid { gap: 14px; }
+.card { border-radius: 0; box-shadow: none; border: 1px solid transparent; background: transparent; }
+.card:hover { transform: none; border-color: var(--ink); }
+.thumb { background: var(--surface-2); }
+.thumb img { transition: transform .4s ease; }
+.card:hover .thumb img { transform: scale(1.05); }
+.card-body { padding: 10px 2px 8px; }
+.card-body h3 { font-size: 13.5px; font-weight: 600; }
+.off-tag { background: var(--ink); color: var(--bg); padding: 4px 8px; letter-spacing: .04em; }
+.off-tag.inline { background: var(--ink); color: var(--bg); }
+.flash-tag { background: var(--brand); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; padding: 3px 8px; }
+
+/* các trang khác: đồng bộ chi tiết */
+.pager .active, .pager [aria-current="page"] { background: var(--ink); color: var(--bg); border-radius: var(--pill); }
+.sort-bar { border-radius: 0; }
+.tab.active { color: var(--ink); border-bottom-color: var(--brand-vivid); }
+.breadcrumb { font-size: var(--eyebrow-size); letter-spacing: .12em; text-transform: uppercase; }
+.info h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(22px, 2.4vw, 30px); letter-spacing: -0.02em; }
+
+/* footer: khối đen, chữ kem */
+.site-footer { background: var(--ink); color: var(--neutral-100); border-top: 0; padding: 48px 0 20px; margin-top: 48px; }
+.site-footer .muted { color: var(--neutral-300); }
+.site-footer a:hover { color: var(--pink-300); }
+.footer-grid h4 { font-size: var(--eyebrow-size); letter-spacing: var(--eyebrow-tracking); text-transform: uppercase; color: var(--pink-300); }
+.footer-grid > div:first-child h4 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: 34px; color: var(--neutral-0); text-transform: uppercase; line-height: 1; }
+
+@media (max-width: 860px) {
+  .slide { grid-template-columns: minmax(0, 1fr); }
+  .slide-media { position: absolute; inset: 0; opacity: .35; }
+  .slide-text { padding: 40px 16px 56px; }
+  .hero-side { grid-template-columns: 1fr; }
+  .sticky-title { top: 108px; }
+}
+@media (max-width: 520px) {
+  .carousel { min-height: 400px; }
+  .slide-text h2 { font-size: 38px; }
+  .mini-banner::after { width: 38px; height: 38px; right: 18px; }
+  .topbar-inner > span { display: none; } .topbar-inner { justify-content: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) { .thumb img, .arrow, .mini-banner::after { transition: none; } }
