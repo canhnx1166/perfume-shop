@@ -1,0 +1,64 @@
+﻿# Backend + frontend chạy sẵn trong Docker, không cần mở IntelliJ.
+# Docker Desktop tự bật cùng Windows, các container có restart: unless-stopped nên web tự chạy lại sau khi khởi động máy.
+#
+#   Bật/cập nhật:  scripts\app.cmd up      (build lại image từ mã nguồn hiện tại rồi chạy)
+#   Tắt:           scripts\app.cmd down
+#   Xem chi tiết:  scripts\app.cmd help
+#
+# Phụ thuộc:
+#   - PostgreSQL cài trên máy (cổng 5432), container gọi qua host.docker.internal.
+#   - docker-compose.infra.yml đang chạy (Redis, MinIO, n8n, Tempo): dùng chung mạng perfume-infra_default.
+#
+# Web gọi backend qua host.docker.internal:8080, tức là "ai đang giữ cổng 8080 trên máy":
+# container api, hoặc backend IntelliJ khi bạn tắt container api (scripts\app.cmd ide). Nhờ vậy web 3000 luôn chạy.
+name: perfume-app
+
+services:
+  api:
+    build: ./backend
+    image: perfume-api:local
+    env_file: .env            # JWT_SECRET, ADMIN_*, CACHE_TYPE, STORAGE_TYPE, MINIO_*, REDIS_PASSWORD, N8N_*, METRICS_PASSWORD...
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      # Cùng CSDL với cấu hình IntelliJ "PerfumeApi (dev)"
+      DB_URL: jdbc:postgresql://host.docker.internal:5432/perfume
+      DB_USER: ${APP_DB_USER:-shop}
+      DB_PASSWORD: ${APP_DB_PASSWORD:-shop}
+      # Địa chỉ hạ tầng trong mạng Docker thay cho localhost
+      REDIS_HOST: redis
+      MINIO_ENDPOINT: http://minio:9000
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/perfume-orders
+      OTEL_TRACES_ENABLED: "true"
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://tempo:4318/v1/traces
+      # Log JSON vào backend/logs để Alloy -> Loki đọc như khi chạy IntelliJ
+      LOG_FILE: logs/perfume-api-docker.json
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - ./backend/logs:/app/logs
+      - ./backend/uploads:/app/uploads
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["${APP_API_PORT:-8080}:8080"]
+    networks: [default, infra]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        # Next.js ghi địa chỉ rewrite (/api/v1, /media) vào bản build, nên phải truyền lúc build
+        API_URL: http://host.docker.internal:8080
+        MEDIA_URL: http://minio:9000/perfume-images
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3000}
+        NEXT_PUBLIC_API_PUBLIC_URL: http://localhost:8080
+    image: perfume-web:local
+    environment:
+      API_URL: http://host.docker.internal:8080
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["${APP_WEB_PORT:-3000}:3000"]
+    networks: [default, infra]
+    restart: unless-stopped
+
+networks:
+  infra:
+    name: perfume-infra_default
+    external: true
