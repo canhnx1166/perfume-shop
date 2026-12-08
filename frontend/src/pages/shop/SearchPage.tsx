@@ -42,7 +42,7 @@ export default function SearchPage() {
     <div className="search-page">
       <Seo title="Tìm kiếm nước hoa" noindex canonical="/" />
       <aside className="filter-panel">
-        <h3>☰ Bộ lọc tìm kiếm</h3>
+        <h3>Bộ lọc</h3>
         {/* key: dựng lại form khi URL đổi hoặc danh sách chọn vừa tải xong, để giá trị mặc định khớp URL */}
         <form onSubmit={submit} key={`${params}|${!!brands.data}${!!cats.data}${!!notes.data}`}>
           {params.get("q") && <input type="hidden" name="q" value={val("q")} />}
@@ -95,8 +95,10 @@ export default function SearchPage() {
             <label><input type="checkbox" name="flashSale" value="true" defaultChecked={val("flashSale") === "true"} /> Đang flash sale</label>
             <label><input type="checkbox" name="inStock" value="true" defaultChecked={val("inStock") === "true"} /> Còn hàng</label>
           </fieldset>
-          <button className="primary block">Áp dụng</button>
-          <Link href={val("q") ? `/tim-kiem?q=${encodeURIComponent(val("q"))}` : "/tim-kiem"} className="button outline block">Xóa tất cả</Link>
+          <div className="filter-actions">
+            <Link href={val("q") ? `/tim-kiem?q=${encodeURIComponent(val("q"))}` : "/tim-kiem"} className="button outline">Xóa tất cả</Link>
+            <button className="primary">Áp dụng</button>
+          </div>
         </form>
       </aside>
       <section>

@@ -542,4 +542,33 @@ a:hover .arrow, button:hover .arrow { transform: translateX(4px); }
   .mini-banner::after { width: 38px; height: 38px; right: 18px; }
   .topbar-inner > span { display: none; } .topbar-inner { justify-content: flex-end; }
 }
+/* ---------- Bộ lọc tìm kiếm (gọn, dính dưới header, cuộn bên trong) ---------- */
+.search-page { grid-template-columns: 236px 1fr; gap: 24px; }
+/* Cột kết quả cao ít nhất một màn hình: bộ lọc dính được cả khi ít sản phẩm, không bị header che khi cuộn */
+.search-page > section { min-height: calc(100vh - 160px); }
+.filter-panel { --hdr: 133px; position: sticky; top: calc(var(--hdr) + 14px); max-height: calc(100vh - var(--hdr) - 28px);
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0; gap: 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.filter-panel h3 { margin: 0; padding: 14px 16px 10px; font-family: var(--font-display); font-size: 13px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid var(--line); }
+.filter-panel form { display: flex; flex-direction: column; }
+.filter-panel fieldset { padding: 12px 16px; gap: 2px; border-bottom: 1px solid var(--line); }
+.filter-panel legend { float: left; width: 100%; margin: 0 0 6px; padding: 0; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.filter-panel label { font-size: 13.5px; padding: 3px 0; gap: 8px; cursor: pointer; }
+.filter-panel input[type=checkbox], .filter-panel input[type=radio] { width: 16px; height: 16px; margin: 0; flex: none; }
+.filter-panel select, .filter-panel input[type=number] { width: 100%; height: 34px; padding: 4px 10px; font-size: 13.5px; border-radius: 4px; }
+.filter-panel .range { gap: 6px; } .filter-panel .range span { color: var(--ink-2); }
+.filter-panel input[type=number]::-webkit-inner-spin-button { display: none; }
+.filter-panel input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.filter-actions { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 16px;
+  background: var(--surface); border-top: 1px solid var(--line); margin-top: -1px; }
+.filter-actions .button, .filter-actions button { padding: 7px 10px; font-size: 13.5px; width: 100%; }
+@media (max-width: 860px) {
+  .search-page { grid-template-columns: 1fr; }
+  .search-page > section { min-height: 0; }
+  .filter-panel { position: static; max-height: none; overflow: visible; }
+  .filter-panel form { display: grid; grid-template-columns: 1fr 1fr; }
+  .filter-panel fieldset:first-of-type, .filter-actions { grid-column: 1 / -1; }
+}
+
 @media (prefers-reduced-motion: reduce) { .thumb img, .arrow, .mini-banner::after { transition: none; } }
