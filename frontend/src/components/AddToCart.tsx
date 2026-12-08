@@ -1,6 +1,5 @@
-"use client";
 import Icon from "@/components/Icon";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/router";
 import { useState } from "react";
 import Countdown from "./Countdown";
 import { addToCart } from "@/lib/cart";

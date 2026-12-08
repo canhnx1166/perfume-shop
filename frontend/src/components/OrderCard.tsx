@@ -1,4 +1,3 @@
-"use client";
 import { formatVnd, STATUS_LABEL, type OrderStatus } from "@/lib/api";
 
 export interface OrderView {

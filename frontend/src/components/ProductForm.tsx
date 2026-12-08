@@ -1,13 +1,12 @@
-"use client";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/Link";
+import { useRouter } from "@/lib/router";
 import Icon from "@/components/Icon";
 import { Alerts, Card } from "@/components/admin/ui";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/auth";
 import { uploadImage } from "@/lib/upload";
 import type { Brand, Category, Note } from "@/lib/api";
-import type { AdminProduct } from "@/app/admin/(panel)/san-pham/page";
+import type { AdminProduct } from "@/pages/admin/ProductsPage";
 
 type NoteRef = { noteId: number; layer: string };
 type Img = { url: string; altText: string };
@@ -52,7 +51,7 @@ export default function ProductForm({ product }: { product?: AdminProduct }) {
       ...(product ? {} : { variants: variants.filter((v) => v.sku).map((v) => ({ ...v, sku: v.sku.toUpperCase(), compareAtPrice: v.compareAtPrice || null })) }),
     };
     try {
-      if (product) { await api(`/admin/products/${product.id}`, { method: "PUT", json: body }); setMsg("Đã lưu"); router.refresh(); }
+      if (product) { await api(`/admin/products/${product.id}`, { method: "PUT", json: body }); setMsg("Đã lưu"); }
       else { const p = await api<AdminProduct>("/admin/products", { method: "POST", json: body }); router.push(`/admin/san-pham/${p.id}`); }
     } catch (e) { setErr((e as Error).message); }
   }

@@ -1,6 +1,6 @@
 # Perfume Shop – MVP (Sprint 0–2 + trải nghiệm mua sắm kiểu sàn TMĐT)
 
-Spring Boot 4.2 (Java 21) modular monolith + Next.js 16 SSR + PostgreSQL. Dựng theo "Kịch bản xây dựng Shop Nước Hoa".
+Spring Boot 4.2 (Java 21) modular monolith + React 19 (Vite, React Router, SPA) + PostgreSQL. Dựng theo "Kịch bản xây dựng Shop Nước Hoa".
 
 ## Chạy nhanh bằng Docker
 
@@ -31,6 +31,10 @@ Web trong Docker gọi backend qua `host.docker.internal:8080`, tức là ai đa
 IntelliJ) thì web dùng cái đó; web 3000 không phải tắt khi debug backend. Muốn sửa giao diện có hot reload thì
 `docker compose -f docker-compose.app.yml stop web` rồi `npm run dev` trong `frontend/`.
 
+Container web là **nginx** phục vụ bản build React (`frontend/Dockerfile`, `frontend/nginx.conf.template`) và chuyển tiếp
+`/api/v1`, `/uploads`, `/media`, `/sitemap.xml`, `/robots.txt`. Địa chỉ backend (`API_URL`) và MinIO (`MEDIA_URL`) đọc lúc
+container chạy, đổi không cần build lại.
+
 ## Chạy không dùng Docker (Windows)
 
 1. Cài PostgreSQL 16/17 (bộ cài Windows đã có sẵn extension `unaccent`, `pg_trgm`). Tạo DB:
@@ -46,8 +50,30 @@ IntelliJ) thì web dùng cái đó; web 3000 không phải tắt khi debug backe
    ```powershell
    cd frontend
    npm install
-   npm run dev
+   npm run dev        # Vite dev server http://localhost:3000, chuyển tiếp /api/v1 sang http://localhost:8080
    ```
+   Biến môi trường của dev server (đặt trước `npm run dev`): `API_URL` (backend, mặc định `http://localhost:8080`),
+   `MEDIA_URL` (MinIO), `PORT` (mặc định 3000). Biến `VITE_*` được ghi vào bản build: `VITE_API_PUBLIC_URL` (link Swagger
+   trong trang quản trị), `VITE_GRAFANA_URL`, `VITE_SITE_URL` (domain chính thức cho canonical/JSON-LD, mặc định domain đang mở).
+   `npm run build` kiểm tra kiểu (tsc) rồi build ra `frontend/dist`; `npm run preview` chạy thử bản build ở cổng 3000.
+
+## Frontend (React + Vite)
+
+- `src/main.tsx` → `src/App.tsx`: bảng route của React Router, URL tiếng Việt giữ nguyên như bản Next.js cũ.
+- `src/pages/shop/*`: trang cửa hàng; `src/pages/admin/AdminApp.tsx`: route `/admin/*`, tải thành chunk riêng kèm `admin.css`.
+- `src/components/Link.tsx`, `src/lib/router.ts`: giữ API `href`, `useRouter().push/replace`, `usePathname` như Next để code cũ ít phải sửa.
+- `src/lib/useApi.ts`: hook tải dữ liệu công khai (thay cho fetch phía server của Next). `src/lib/auth.ts`: API cần đăng nhập.
+- `src/components/Seo.tsx`: đặt title, description, canonical, robots, Open Graph cho từng trang (thay `metadata`/`generateMetadata`).
+- Sitemap và robots do backend sinh: `GET /api/v1/seo/sitemap.xml`, `GET /api/v1/seo/robots.txt` (URL tuyệt đối theo biến `SITE_URL`
+  của backend); Vite/nginx chuyển tiếp `/sitemap.xml`, `/robots.txt` về đó.
+- React Router 7 (không dùng bản 8) vì bản 8 cần Node >= 22.22, máy dev đang dùng Node 20.
+
+**Đánh đổi so với Next.js SSR:** HTML gửi về chỉ là khung rỗng, nội dung và thẻ SEO do JavaScript dựng.
+Googlebot chạy JavaScript nên vẫn đọc được (chậm hơn, có thể trễ vài ngày khi lập chỉ mục); bot không chạy JavaScript
+(Facebook, Zalo, Messenger khi xem trước link, nhiều công cụ tìm kiếm khác) chỉ thấy tiêu đề/mô tả mặc định trong `index.html`.
+Trang đầu tiên cũng hiện chậm hơn một nhịp (tải JS rồi mới gọi API). Nếu cần chia sẻ link sản phẩm đẹp trên mạng xã hội,
+cách nhẹ nhất là cho nginx chuyển request của bot (theo User-Agent) tới một endpoint backend trả HTML có sẵn thẻ Open Graph,
+hoặc prerender sẵn các trang sản phẩm lúc build.
 
 ## Test
 
@@ -73,7 +99,7 @@ phân quyền, xoay vòng refresh token, đặt đơn idempotent, **100 request 
 | Giỏ hàng | Lưu Postgres, khóa bằng UUID; giá luôn đọc lại từ catalog |
 | Đặt đơn COD | `Idempotency-Key` bắt buộc; giữ kho bằng `UPDATE ... WHERE stock_qty - reserved_qty >= :q`; xuất kho thật khi chuyển SHIPPING; hủy trả kho; COD tự thành PAID khi DELIVERED; khách tra cứu đơn cần mã + SĐT |
 | Lỗi | ProblemDetail (RFC 9457), ví dụ hết hàng trả 409 kèm `sku` |
-| Frontend | Trang chủ lọc/tìm (SSR), trang sản phẩm `/nuoc-hoa/{brand}/{slug}` với metadata, canonical, Open Graph, JSON-LD Product + BreadcrumbList (không có aggregateRating giả), giỏ hàng, thanh toán COD, tra cứu đơn, `sitemap.xml`, `robots.txt`; trang lọc đặt `noindex` + canonical |
+| Frontend | Trang chủ lọc/tìm (React SPA), trang sản phẩm `/nuoc-hoa/{brand}/{slug}` với metadata, canonical, Open Graph, JSON-LD Product + BreadcrumbList (không có aggregateRating giả), giỏ hàng, thanh toán COD, tra cứu đơn, `sitemap.xml`, `robots.txt`; trang lọc đặt `noindex` + canonical |
 | Hạ tầng | docker-compose (postgres, api, web), `docker-compose.infra.yml` (redis, minio, prometheus, grafana — xem mục Hạ tầng Docker), Dockerfile 2 tầng, GitHub Actions CI (`docs/github-ci.yml`: chép vào `.github/workflows/ci.yml` khi đưa lên GitHub) |
 
 ## Bản nâng cấp "trải nghiệm kiểu sàn TMĐT" (1 người bán)
@@ -96,18 +122,18 @@ Giao diện tự thiết kế (bảng màu rượu vang/hồng/vàng), không d�
 
 Đăng nhập ở **`/admin/dang-nhap`** (trang đăng nhập riêng của khu quản trị) bằng tài khoản ADMIN/STAFF (dev: `admin@shop.local` / `admin-password-123`), sẽ tự chuyển vào `/admin`. Tài khoản khách hàng đăng nhập ở đây bị từ chối.
 
-Giao diện quản trị **tách riêng** khỏi cửa hàng (Next.js route groups, URL không đổi):
-- `frontend/src/app/layout.tsx`: layout gốc, chỉ có `<html>/<body>` và CSS chung.
-- `frontend/src/app/(shop)/layout.tsx`: các trang cửa hàng (trang chủ, `/nuoc-hoa`, `/tim-kiem`, `/gio-hang`, `/thanh-toan`, `/tai-khoan`, `/dang-nhap`, `/dang-ky`, `/don-hang`) dùng header tìm kiếm/giỏ hàng + footer (`components/ShopChrome.tsx`).
-- `frontend/src/app/admin/layout.tsx`: gốc khu quản trị (nạp `admin.css`). `admin/dang-nhap/page.tsx`: trang đăng nhập quản trị riêng, không dùng giao diện cửa hàng.
-- `frontend/src/app/admin/(panel)/layout.tsx`: khung quản trị riêng (`components/AdminShell.tsx`): sidebar trái, thanh trên có tên người dùng, nút "Xem cửa hàng" và "Đăng xuất"; không có header/footer cửa hàng. Trên màn hình hẹp, sidebar thu vào nút ☰.
+Giao diện quản trị **tách riêng** khỏi cửa hàng (hai nhánh route trong `frontend/src/App.tsx`):
+- `frontend/index.html`, `frontend/src/main.tsx`: khung HTML gốc và CSS chung (`src/styles/globals.css`).
+- `ShopLayout` trong `frontend/src/App.tsx`: các trang cửa hàng (trang chủ, `/nuoc-hoa`, `/tim-kiem`, `/gio-hang`, `/thanh-toan`, `/tai-khoan`, `/dang-nhap`, `/dang-ky`, `/don-hang`) dùng header tìm kiếm/giỏ hàng + footer (`components/ShopChrome.tsx`).
+- `frontend/src/pages/admin/AdminApp.tsx`: gốc khu quản trị (nạp `admin.css`, tải riêng). `pages/admin/AdminLoginPage.tsx`: trang đăng nhập quản trị riêng, không dùng giao diện cửa hàng.
+- Các trang còn lại của `/admin` bọc trong khung quản trị riêng (`components/AdminShell.tsx`): sidebar trái, thanh trên có tên người dùng, nút "Xem cửa hàng" và "Đăng xuất"; không có header/footer cửa hàng. Trên màn hình hẹp, sidebar thu vào nút ☰.
 - Chưa đăng nhập mà vào `/admin/...` → tự chuyển tới `/admin/dang-nhap?next=...`; đăng xuất cũng quay về trang này. Tài khoản khách hàng → báo "Không có quyền truy cập" kèm nút đăng nhập tài khoản khác.
 - Khi đăng nhập bằng tài khoản ADMIN/STAFF, header cửa hàng có link "Trang quản trị".
 - Ảnh chụp: `docs/layout-shop.png`, `docs/layout-admin.png`, `docs/admin-login.png`; trước/sau khi làm lại giao diện: `docs/admin-before-*.png`, `docs/admin-after-*.png`.
 
 Giao diện quản trị (CSS/thành phần dùng chung):
 
-- `frontend/src/app/admin/admin.css`: CSS chỉ dành cho admin, mọi quy tắc nằm dưới `.admin-shell`, chỉ dùng biến màu/khoảng cách trong `globals.css`, nên không ảnh hưởng cửa hàng. Gồm: sidebar 240px có icon, topbar 56px, thẻ (card), thanh công cụ, bảng (header dính, xen màu dòng, cột số căn phải, cột thao tác, ảnh 48px), badge trạng thái, nút (primary/outline/danger), form 2 cột, phân trang, trạng thái rỗng/đang tải, thông báo. Dưới 900px sidebar trượt ra từ nút ☰.
+- `frontend/src/styles/admin.css`: CSS chỉ dành cho admin, mọi quy tắc nằm dưới `.admin-shell`, chỉ dùng biến màu/khoảng cách trong `globals.css`, nên không ảnh hưởng cửa hàng. Gồm: sidebar 240px có icon, topbar 56px, thẻ (card), thanh công cụ, bảng (header dính, xen màu dòng, cột số căn phải, cột thao tác, ảnh 48px), badge trạng thái, nút (primary/outline/danger), form 2 cột, phân trang, trạng thái rỗng/đang tải, thông báo. Dưới 900px sidebar trượt ra từ nút ☰.
 - `frontend/src/components/admin/ui.tsx`: `PageHeader`, `Card`, `Alerts`, `EmptyState`, `Loading`, `StatusBadge`, `Pager`. Trang admin mới nên dùng các thành phần này thay vì tự viết CSS.
 
 | Trang | Chức năng |
@@ -122,13 +148,13 @@ Quy tắc xóa (API trả 409 kèm lý do):
 - Thương hiệu: không xóa được khi còn sản phẩm. Danh mục: không xóa được khi còn sản phẩm hoặc danh mục con.
 - Xóa sản phẩm/thương hiệu/danh mục chỉ dành cho ADMIN; STAFF được thêm/sửa.
 
-Upload ảnh: `POST /api/v1/admin/uploads/images` (multipart, field `file`). Chỉ nhận JPG/PNG/WebP/GIF ≤ 5 MB (kiểm tra theo chữ ký file, không nhận SVG). File lưu ở `backend/uploads/products/` (đổi bằng biến `UPLOAD_DIR`), phục vụ công khai tại `/uploads/...`; Next.js chuyển tiếp `/uploads/*` sang backend. Thư mục này nằm trong `.gitignore`, khi triển khai cần gắn volume để không mất ảnh.
+Upload ảnh: `POST /api/v1/admin/uploads/images` (multipart, field `file`). Chỉ nhận JPG/PNG/WebP/GIF ≤ 5 MB (kiểm tra theo chữ ký file, không nhận SVG). File lưu ở `backend/uploads/products/` (đổi bằng biến `UPLOAD_DIR`), phục vụ công khai tại `/uploads/...`; frontend (Vite dev / nginx) chuyển tiếp `/uploads/*` sang backend. Thư mục này nằm trong `.gitignore`, khi triển khai cần gắn volume để không mất ảnh.
 
 ## Hệ màu (design tokens)
 
 Phong cách tối giản, nhiều khoảng trắng: nền ngà, chữ nâu espresso, nhấn màu đào. Bảng màu theo ảnh tham khảo của chủ shop.
 
-- Toàn bộ màu nằm ở đầu `frontend/src/app/globals.css`, gồm hai lớp:
+- Toàn bộ màu nằm ở đầu `frontend/src/styles/globals.css`, gồm hai lớp:
   - **Thang màu** sinh trong không gian **OKLCH**: `--espresso-50…900`, `--peach-50…900`, `--neutral-0…900` (50 là Trắng ngà #FAF8F5, 100 là Be sáng #F3EFEA) và các màu trạng thái.
   - **Vai trò**: `--bg`, `--surface`, `--ink`, `--brand`, `--brand-ink`, `--accent`… Component chỉ dùng biến vai trò. Muốn đổi bảng màu thì sửa thang màu, không sửa component.
 - **Tỷ lệ 60-30-10:**
@@ -227,7 +253,7 @@ Backend profile `dev` tự đọc `../.env` (biến môi trường của Intelli
   Health Redis không tính vào `/actuator/health` (`REDIS_HEALTH_ENABLED=true` để bật).
 - MinIO tắt: ảnh upload được lưu tạm vào `uploads/` (URL `/uploads/...`).
 - Ảnh cũ trên ổ đĩa (`/uploads/...`) vẫn đọc được bình thường; ảnh mới trên MinIO có URL `/media/...`,
-  Next.js chuyển tiếp sang `MEDIA_URL` (mặc định `http://localhost:9000/perfume-images`).
+  frontend (Vite dev / nginx) chuyển tiếp sang `MEDIA_URL` (mặc định `http://localhost:9000/perfume-images`).
 - Không đặt các biến trên thì backend chạy y như trước (Caffeine, bộ nhớ, ổ đĩa), không cần Docker.
 
 Lưu ý:
@@ -293,7 +319,7 @@ bình thường, chỉ các ô log/trace trống.
 
 Cách này để chạy một bản thứ hai mà không đụng bản ở 8080/3000:
 1. Trong IntelliJ, chạy cấu hình **"PerfumeApi (dev, 8081)"**. Cấu hình này giống "PerfumeApi (dev)" nhưng đặt `SERVER_PORT=8081` và `CORS_ORIGINS=http://localhost:3001`.
-2. Chạy cấu hình **"PerfumeWeb (3001)"**, hoặc chạy trực tiếp `scripts\web-3001.cmd`. Script đặt `API_URL=http://localhost:8081` rồi chạy `next dev -p 3001`.
+2. Chạy cấu hình **"PerfumeWeb (3001)"**, hoặc chạy trực tiếp `scripts\web-3001.cmd`. Script đặt `API_URL=http://localhost:8081` rồi chạy `vite --port 3001`.
 3. Mở http://localhost:3001. Swagger ở http://localhost:8081/swagger-ui.html.
 
 Hai bản dùng chung database `perfume`.

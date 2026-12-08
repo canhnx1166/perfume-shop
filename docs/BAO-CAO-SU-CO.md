@@ -23,7 +23,7 @@
 
 ## 1. Tổng quan
 
-Mục đích: tập phát hiện và xử lý sự cố trên **chính hệ thống shop** (API Spring Boot, web Next.js, PostgreSQL `perfume`,
+Mục đích: tập phát hiện và xử lý sự cố trên **chính hệ thống shop** (API Spring Boot, web React, PostgreSQL `perfume`,
 Redis, MinIO, adapter PayOS), không phải ứng dụng demo riêng. Sáu nhóm tín hiệu được theo dõi:
 
 | Nhóm | Câu hỏi trả lời | Tín hiệu chính |
@@ -42,7 +42,7 @@ Mỗi sự cố được phân tích theo 4 bước **Phát hiện → Khoanh v�
 ```mermaid
 flowchart LR
   subgraph May["Máy dev"]
-    K6["k6 (Docker)<br/>tải trên API + web"] --> WEB["Web Next.js :3000"]
+    K6["k6 (Docker)<br/>tải trên API + web"] --> WEB["Web React :3000"]
     K6 --> API["Backend Spring Boot :8080<br/>(profile dev, chaos)"]
     WEB --> API
     API --> PG[("PostgreSQL perfume<br/>pool Hikari 10")]

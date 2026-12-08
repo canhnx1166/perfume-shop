@@ -1,5 +1,4 @@
-"use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useCallback, useEffect, useState } from "react";
 import Stars from "./Stars";
 import { api } from "@/lib/auth";

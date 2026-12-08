@@ -59,9 +59,11 @@ app:
     password: ${ADMIN_PASSWORD:}
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:3000}
+  # Domain công khai của web, dùng để sinh URL tuyệt đối trong /sitemap.xml và /robots.txt
+  site-url: ${SITE_URL:http://localhost:3000}
   # Thư mục lưu ảnh upload từ trang quản trị (phục vụ tại /uploads/**)
   upload-dir: ${UPLOAD_DIR:uploads}
-  # local (ổ đĩa) | s3 (MinIO). Ảnh S3 có URL /media/... (Next.js chuyển tiếp sang bucket)
+  # local (ổ đĩa) | s3 (MinIO). Ảnh S3 có URL /media/... (frontend chuyển tiếp sang bucket: Vite proxy / nginx)
   storage:
     type: ${STORAGE_TYPE:local}
     s3:

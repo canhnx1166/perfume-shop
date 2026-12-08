@@ -1,5 +1,3 @@
-"use client";
-
 // Lưu token ở localStorage (đơn giản cho MVP). Rủi ro: XSS đọc được token.
 // Khi lên production nên chuyển refresh token sang cookie HttpOnly qua route handler của Next.
 const KEY = "perfume_auth";

@@ -6,13 +6,13 @@ Quy ước: **[Sự thật]** đã thấy trong code/cấu hình/số liệu · 
 
 ## 1. Tổng quan
 
-Shop nước hoa một người bán: **modular monolith** Spring Boot 4.2 (Java 21) cung cấp REST API, web Next.js 16 SSR, PostgreSQL 17 là nguồn dữ liệu duy nhất. Redis, MinIO, Prometheus, Grafana chạy bằng Docker và đều **có đường lui**: tắt đi thì app vẫn chạy.
+Shop nước hoa một người bán: **modular monolith** Spring Boot 4.2 (Java 21) cung cấp REST API, web React 19 (Vite, SPA), PostgreSQL 17 là nguồn dữ liệu duy nhất. Redis, MinIO, Prometheus, Grafana chạy bằng Docker và đều **có đường lui**: tắt đi thì app vẫn chạy.
 
 Đối chiếu với code trên nhánh `feature/chaos-demo` (repo có `main`, `feature/tech-stack`, `feature/chaos-demo`).
 
 ```mermaid
 flowchart TD
-  B[Trình duyệt: khách và admin] --> W[Next.js 16 :3000<br/>SSR, chuyển tiếp /api, /media]
+  B[Trình duyệt: khách và admin] --> W[React SPA + nginx :3000<br/>chuyển tiếp /api, /media]
   W -->|REST /api/v1| A[Spring Boot API :8080<br/>13 module Modulith]
   P[Prometheus :9090 + Grafana :3002] -.scrape.-> A
   A --> PG[(PostgreSQL 17<br/>dữ liệu, function, outbox, shedlock)]
@@ -27,7 +27,7 @@ Nét đứt: dịch vụ tùy chọn, tắt đi thì API vẫn chạy (cache đ�
 | Thành phần | Công nghệ | Cổng dev |
 | --- | --- | --- |
 | API | Spring Boot 4.2.0, Java 21, Maven | 8080 (bản 2: 8081) |
-| Web | Next.js 16 (App Router, SSR) | 3000 (bản 2: 3001) |
+| Web | React 19 + Vite + React Router (SPA), nginx khi chạy Docker | 3000 (bản 2: 3001) |
 | CSDL | PostgreSQL 17 + Flyway (V1–V5) | 5432 |
 | Cache, rate limit | Redis 7 | 6379 |
 | Lưu ảnh | MinIO (image Chainguard) | 9000 API, 9001 console |
@@ -58,7 +58,7 @@ Công nghệ có trong `pom.xml` / `docker-compose.infra.yml` [Sự thật]; "L�
 | Actuator, Micrometer, Prometheus, Grafana | `/actuator/prometheus`, dashboard "Perfume API" | Thấy độ trễ, lỗi, heap, pool | Thêm container |
 | Loki, Tempo, Alloy, OpenTelemetry | Log JSON, trace (lấy mẫu 10%) | Đối chiếu log–trace | Chưa dùng nhiều |
 | Testcontainers, RestAssured | Test với Postgres 17/Redis/MinIO thật | Gần môi trường thật | Cần Docker, chậm |
-| Next.js 16 | SSR, SEO, admin tách route group | SEO tốt | Hai ngôn ngữ |
+| React + Vite (SPA) | Đơn giản, build nhanh, nginx phục vụ file tĩnh | Không SSR: SEO dựa vào Googlebot chạy JS, xem trước link mạng xã hội chỉ có thẻ mặc định | Hai ngôn ngữ |
 
 ## 3. Các module backend
 
@@ -130,7 +130,7 @@ README nói có test 100 request mua SKU còn 5 → đúng 5 đơn [Chưa kiểm
 
 ## 6. Frontend
 
-Route group `(shop)` cho khách và `admin/(panel)` cho quản trị; đăng nhập quản trị riêng `/admin/dang-nhap` (chỉ ADMIN/STAFF). Admin: tổng quan, sản phẩm, thương hiệu, danh mục, đơn hàng, kho, khuyến mãi, banner, đánh giá, giả lập sự cố (chỉ khi profile chaos). Next.js chuyển tiếp `/api/v1`, `/uploads`, `/media`. Token ở `localStorage` (`lib/auth.ts`). Ảnh sản phẩm là ảnh minh họa Wikimedia, phải thay trước khi bán.
+Bảng route ở `frontend/src/App.tsx`: nhánh cửa hàng và `/admin/*` (`pages/admin/AdminApp.tsx`, chunk riêng); đăng nhập quản trị riêng `/admin/dang-nhap` (chỉ ADMIN/STAFF). Admin: tổng quan, sản phẩm, thương hiệu, danh mục, đơn hàng, kho, khuyến mãi, banner, đánh giá, giả lập sự cố (chỉ khi profile chaos). Vite dev / nginx chuyển tiếp `/api/v1`, `/uploads`, `/media`, `/sitemap.xml`, `/robots.txt`. Token ở `localStorage` (`lib/auth.ts`). Ảnh sản phẩm là ảnh minh họa Wikimedia, phải thay trước khi bán.
 
 ## 7. Cách chạy và giám sát
 

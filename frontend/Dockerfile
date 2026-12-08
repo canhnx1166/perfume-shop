@@ -1,28 +1,20 @@
-FROM node:22-alpine AS deps
+# Build React (Vite) thành file tĩnh, rồi nginx phục vụ + chuyển tiếp API.
+FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
-
-FROM node:22-alpine AS build
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
-ARG NEXT_PUBLIC_API_PUBLIC_URL=http://localhost:8080
-# Rewrite /api/v1 và /media được ghi vào bản build, nên địa chỉ backend/MinIO phải có từ lúc build
-ARG API_URL=http://api:8080
-ARG MEDIA_URL=http://minio:9000/perfume-images
-ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_API_PUBLIC_URL=$NEXT_PUBLIC_API_PUBLIC_URL \
-    API_URL=$API_URL MEDIA_URL=$MEDIA_URL NEXT_TELEMETRY_DISABLED=1
-RUN npx next build
+# Biến VITE_* được ghi vào bản build (chỉ là link hiển thị, không phải bí mật)
+ARG VITE_API_PUBLIC_URL=http://localhost:8080
+ARG VITE_GRAFANA_URL=http://localhost:3002/d/perfume-api
+ARG VITE_SITE_URL=
+ENV VITE_API_PUBLIC_URL=$VITE_API_PUBLIC_URL VITE_GRAFANA_URL=$VITE_GRAFANA_URL VITE_SITE_URL=$VITE_SITE_URL
+RUN npm run build
 
-FROM node:22-alpine
-WORKDIR /app
-ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
-COPY --from=build /app/.next/standalone ./
-COPY --from=build /app/.next/static ./.next/static
-# Bản standalone không tự kèm public/ (ảnh sản phẩm, CREDITS.md)
-COPY --from=build /app/public ./public
-USER node
+FROM nginx:1.29-alpine
+# Địa chỉ backend và MinIO đọc lúc container chạy (khác Next: không cần build lại khi đổi)
+ENV API_URL=http://api:8080 MEDIA_URL=http://minio:9000/perfume-images
+# Ảnh nginx tự thay ${API_URL}/${MEDIA_URL} trong /etc/nginx/templates/*.template khi khởi động
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 3000
-CMD ["node", "server.js"]

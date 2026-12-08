@@ -1,6 +1,5 @@
-"use client";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "@/components/Link";
+import { usePathname, useRouter } from "@/lib/router";
 import { useEffect, useState } from "react";
 import AdminNav, { ADMIN_NAV, isActive } from "@/components/AdminNav";
 import Icon from "@/components/Icon";
@@ -50,7 +49,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <AdminNav />
         <div className="admin-sidebar-foot">
           <Link href="/" target="_blank"><Icon name="external" />Xem cửa hàng</Link>
-          <a href={`${process.env.NEXT_PUBLIC_API_PUBLIC_URL ?? "http://localhost:8080"}/swagger-ui.html`} target="_blank" rel="noreferrer"><Icon name="code" />Swagger API</a>
+          <a href={`${import.meta.env.VITE_API_PUBLIC_URL ?? "http://localhost:8080"}/swagger-ui.html`} target="_blank" rel="noreferrer"><Icon name="code" />Swagger API</a>
         </div>
       </aside>
       <div className="admin-body">

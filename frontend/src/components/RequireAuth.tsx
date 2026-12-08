@@ -1,5 +1,4 @@
-"use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useAuth } from "@/lib/useAuth";
 import type { Role } from "@/lib/auth";
 

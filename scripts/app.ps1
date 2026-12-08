@@ -14,7 +14,7 @@ function Get-PortOwner([int]$port) {
     $c = Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($c) { (Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue).ProcessName }
 }
-# Cong bi chiem boi chuong trinh khac Docker (vd. IntelliJ java.exe, next dev node.exe)?
+# Cong bi chiem boi chuong trinh khac Docker (vd. IntelliJ java.exe, vite node.exe)?
 function Test-ForeignPort([int]$port) {
     $p = Get-PortOwner $port
     return ($p -and $p -notmatch '^(com\.docker\.backend|wslrelay|vpnkit|docker)')
@@ -38,7 +38,7 @@ switch ($cmd) {
             docker @app stop api 2>$null | Out-Null
         }
         if (Test-ForeignPort 3000) {
-            Write-Host "Cong 3000 dang do $(Get-PortOwner 3000) giu (next dev?). Tat no truoc roi chay lai: scripts\app.cmd up" -ForegroundColor Red
+            Write-Host "Cong 3000 dang do $(Get-PortOwner 3000) giu (npm run dev?). Tat no truoc roi chay lai: scripts\app.cmd up" -ForegroundColor Red
             exit 1
         }
         docker @app up -d --build @targets

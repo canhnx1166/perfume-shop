@@ -1,5 +1,5 @@
 import Icon from "@/components/Icon";
-import Link from "next/link";
+import Link from "@/components/Link";
 import Stars from "./Stars";
 import { compactNumber, discountPercent, formatVnd, type ProductSummary } from "@/lib/api";
 import { imgSize } from "@/lib/img";

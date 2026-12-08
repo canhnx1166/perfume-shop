@@ -42,17 +42,16 @@ services:
     restart: unless-stopped
 
   web:
+    # React (Vite) build thành file tĩnh, nginx phục vụ và chuyển tiếp /api/v1, /uploads, /media, /sitemap.xml, /robots.txt
     build:
       context: ./frontend
       args:
-        # Next.js ghi địa chỉ rewrite (/api/v1, /media) vào bản build, nên phải truyền lúc build
-        API_URL: http://host.docker.internal:8080
-        MEDIA_URL: http://minio:9000/perfume-images
-        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3000}
-        NEXT_PUBLIC_API_PUBLIC_URL: http://localhost:8080
+        VITE_API_PUBLIC_URL: http://localhost:8080
     image: perfume-web:local
     environment:
+      # Đọc lúc container chạy (nginx template), đổi không cần build lại
       API_URL: http://host.docker.internal:8080
+      MEDIA_URL: http://minio:9000/perfume-images
     extra_hosts: ["host.docker.internal:host-gateway"]
     ports: ["${APP_WEB_PORT:-3000}:3000"]
     networks: [default, infra]

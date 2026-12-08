@@ -8,17 +8,17 @@ Không ghi mật khẩu thật ở đây. Mật khẩu nằm trong `.env` (sinh 
 
 | Thành phần | URL | Cổng | Tài khoản / cấu hình | Mục đích |
 |---|---|---|---|---|
-| Web cửa hàng (Next.js) | http://localhost:3000 | 3000 | — | Trang bán hàng: `/nuoc-hoa`, `/tim-kiem`, `/gio-hang`, `/thanh-toan`, `/don-hang`, `/tai-khoan`, `/dang-nhap`, `/dang-ky` |
+| Web cửa hàng (React + Vite) | http://localhost:3000 | 3000 | — | Trang bán hàng: `/nuoc-hoa`, `/tim-kiem`, `/gio-hang`, `/thanh-toan`, `/don-hang`, `/tai-khoan`, `/dang-nhap`, `/dang-ky` |
 | Trang quản trị | http://localhost:3000/admin | 3000 | `ADMIN_EMAIL` (mặc định `admin@shop.local`) / `ADMIN_PASSWORD` trong `.env` hoặc run config IntelliJ | Quản lý sản phẩm, đơn hàng, kho, danh mục, thương hiệu, khuyến mãi, banner, đánh giá, giả lập sự cố |
 | Web bản thứ hai | http://localhost:3001 | 3001 | `scripts/web-3001.cmd` (run config "PerfumeWeb (3001)") | Chạy song song, gọi backend 8081 |
-| Backend API (Spring Boot) | http://localhost:8080/api/v1 | 8080 | JWT: `JWT_SECRET` | REST API. Trình duyệt gọi qua Next (`/api/v1/*` được chuyển tiếp), không cần CORS |
+| Backend API (Spring Boot) | http://localhost:8080/api/v1 | 8080 | JWT: `JWT_SECRET` | REST API. Trình duyệt gọi qua web (`/api/v1/*` được Vite dev / nginx chuyển tiếp), không cần CORS |
 | Swagger UI | http://localhost:8080/swagger-ui.html | 8080 | — | Tài liệu và thử API (springdoc) |
 | OpenAPI JSON | http://localhost:8080/v3/api-docs | 8080 | — | Đặc tả API dạng máy đọc |
 | Health check | http://localhost:8080/actuator/health | 8080 | — | Liveness/readiness (`/actuator/health/liveness`, `/readiness`) |
 | Metrics Prometheus | http://localhost:8080/actuator/prometheus | 8080 | Basic `prometheus` / `METRICS_PASSWORD` (localhost được miễn) | Prometheus thu số đo |
 | Backend bản thứ hai | http://localhost:8081 (Swagger: `/swagger-ui.html`) | 8081 | Run config "PerfumeApi (dev, 8081)" | Thử tải / cân bằng tải, CORS cho 3001 |
 | Ảnh upload (ổ đĩa) | http://localhost:3000/uploads/... | — | `STORAGE_TYPE=local`, `UPLOAD_DIR` | Ảnh sản phẩm khi không dùng MinIO |
-| Ảnh qua MinIO | http://localhost:3000/media/... → http://localhost:9000/perfume-images | — | `STORAGE_TYPE=s3`, `MEDIA_URL` | Next chuyển tiếp sang bucket |
+| Ảnh qua MinIO | http://localhost:3000/media/... → http://localhost:9000/perfume-images | — | `STORAGE_TYPE=s3`, `MEDIA_URL` | Vite dev / nginx chuyển tiếp sang bucket |
 
 ## 2. Dữ liệu và hạ tầng (`docker-compose.infra.yml`, chỉ mở trên 127.0.0.1)
 

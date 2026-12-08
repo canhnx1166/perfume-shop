@@ -1,7 +1,6 @@
-"use client";
 import Icon from "@/components/Icon";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/Link";
+import { useRouter } from "@/lib/router";
 import { useEffect, useRef, useState } from "react";
 import { logout } from "@/lib/auth";
 import { loadCart } from "@/lib/cart";

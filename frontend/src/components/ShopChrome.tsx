@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import Header from "@/components/Header";
 
 /** Khung giao diện cửa hàng: header (tìm kiếm, giỏ hàng) + footer. Trang quản trị KHÔNG dùng khung này. */

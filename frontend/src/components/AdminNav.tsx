@@ -1,6 +1,5 @@
-"use client";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link from "@/components/Link";
+import { usePathname } from "@/lib/router";
 import { useEffect, useState } from "react";
 import Icon, { type IconName } from "@/components/Icon";
 import { api } from "@/lib/auth";

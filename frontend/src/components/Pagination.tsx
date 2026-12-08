@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /** Phân trang dạng 1 … 4 5 [6] 7 8 … 20, giữ nguyên các tham số lọc khác. */
 export default function Pagination({ page, totalPages, base, params }: {

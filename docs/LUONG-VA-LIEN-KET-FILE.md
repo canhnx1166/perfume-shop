@@ -2,6 +2,8 @@
 
 Ngày 06/12/2026. Đối chiếu với code trong `backend/src/main` trên ổ D.
 
+> **Cập nhật 08/12/2026:** frontend đã chuyển từ Next.js sang React + Vite. Các dòng nhắc `next.config.ts`, `src/app/...` và SSR bên dưới là của bản cũ: chuyển tiếp `/api/v1` nay nằm ở `frontend/vite.config.ts` (dev) và `frontend/nginx.conf.template` (Docker); trang nằm ở `frontend/src/pages/...` và gọi API từ trình duyệt (`src/lib/useApi.ts`).
+
 Tài liệu này là **bản đồ file**: file nào làm gì, ai gọi ai, và một request đi qua những dòng code nào. Tổng quan hệ thống, công nghệ, lý do chọn, bảng function SQL và sự cố đã có ở `docs/TAI-LIEU-HE-THONG.md`, nên ở đây không nhắc lại.
 
 Quy ước:

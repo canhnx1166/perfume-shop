@@ -1,5 +1,5 @@
 node_modules
-.next
-.next-*
+dist
 *.log
-tsconfig.tsbuildinfo
+*.tsbuildinfo
+.env.local

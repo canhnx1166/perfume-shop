@@ -1,5 +1,5 @@
 import Icon from "@/components/Icon";
-import Link from "next/link";
+import Link from "@/components/Link";
 import Countdown from "./Countdown";
 import { discountPercent, formatVnd, TYPE_LABEL, type FlashSale } from "@/lib/api";
 import { imgSize } from "@/lib/img";

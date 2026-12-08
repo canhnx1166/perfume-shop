@@ -1,5 +1,3 @@
-"use client";
-
 // Giỏ hàng: chỉ giữ cartId (UUID) trong localStorage, dữ liệu thật nằm ở API.
 const KEY = "perfume_cart_id";
 

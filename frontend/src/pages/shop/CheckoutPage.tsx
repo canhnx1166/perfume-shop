@@ -1,0 +1,177 @@
+import Icon from "@/components/Icon";
+import Link from "@/components/Link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api } from "@/lib/auth";
+import { cartChanged, cartId } from "@/lib/cart";
+import { useAuth } from "@/lib/useAuth";
+import { formatVnd, type PublicCoupon } from "@/lib/api";
+import { imgSize } from "@/lib/img";
+
+interface QuoteLine { sku: string; name: string; imageUrl?: string; unitPrice: number; listPrice: number; flashSale: boolean; qty: number; available: number; lineTotal: number }
+interface Quote { items: QuoteLine[]; subtotal: number; discount: number; couponCode?: string; couponError?: string; shippingFee: number; total: number; freeShippingThreshold: number }
+interface Address { id: number; recipient: string; phone: string; line1: string; ward?: string; district?: string; province: string; isDefault: boolean }
+interface OrderView { code: string; total: number; customerPhone: string }
+
+export default function CheckoutPage() {
+  const user = useAuth();
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [addrId, setAddrId] = useState<number | "new">("new");
+  const [form, setForm] = useState({ name: "", phone: "", email: "", line1: "", ward: "", district: "", province: "", note: "" });
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState("");
+  const [coupons, setCoupons] = useState<PublicCoupon[]>([]);
+  const [order, setOrder] = useState<OrderView | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Một key cho mỗi lần mở trang: bấm 2 lần / mạng chập chờn gửi lại vẫn chỉ ra 1 đơn.
+  // Đổi nội dung đơn (mã giảm giá, địa chỉ) thì sinh key mới, tránh lỗi "key đã dùng cho đơn khác".
+  const idemKey = useRef("");
+
+  const phone = addrId === "new" ? form.phone : addresses.find((a) => a.id === addrId)?.phone ?? "";
+
+  const refreshQuote = useCallback(async () => {
+    const id = cartId();
+    if (!id) { setLoadErr("Giỏ hàng trống"); return; }
+    try {
+      setQuote(await api<Quote>("/orders/quote", { method: "POST", json: { cartId: id, couponCode: coupon || null, customerPhone: phone || null } }));
+    } catch (e) { setLoadErr((e as Error).message); }
+  }, [coupon, phone]);
+
+  useEffect(() => { idemKey.current = crypto.randomUUID(); fetch("/api/v1/coupons").then((r) => r.json()).then(setCoupons).catch(() => {}); }, []);
+  useEffect(() => { refreshQuote(); idemKey.current = crypto.randomUUID(); }, [refreshQuote]);
+  useEffect(() => {
+    if (!user) return;
+    setForm((f) => ({ ...f, name: f.name || user.fullName, phone: f.phone || user.phone || "", email: f.email || user.email }));
+    api<Address[]>("/me/addresses").then((a) => { setAddresses(a); if (a.length) setAddrId(a.find((x) => x.isDefault)?.id ?? a[0].id); }).catch(() => {});
+  }, [user]);
+
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value });
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setErr(null);
+    const a = addrId === "new" ? null : addresses.find((x) => x.id === addrId)!;
+    try {
+      const o = await api<OrderView>("/orders", {
+        method: "POST", headers: { "Idempotency-Key": idemKey.current },
+        json: {
+          cartId: cartId(), paymentMethod: "COD", couponCode: quote?.couponCode ?? null, note: form.note || null,
+          customerName: a ? a.recipient : form.name, customerPhone: a ? a.phone : form.phone, customerEmail: form.email || null,
+          shippingAddress: a ? { line1: a.line1, ward: a.ward ?? null, district: a.district ?? null, province: a.province }
+            : { line1: form.line1, ward: form.ward || null, district: form.district || null, province: form.province },
+        },
+      });
+      setOrder(o);
+      cartChanged();
+    } catch (e) {
+      setErr((e as Error).message);
+      idemKey.current = crypto.randomUUID();
+      refreshQuote();
+    } finally { setBusy(false); }
+  }
+
+  if (order) {
+    return (
+      <div className="panel center done">
+        <div className="done-icon" aria-hidden>✓</div>
+        <h1>Đặt hàng thành công</h1>
+        <p>Mã đơn: <strong>{order.code}</strong> · Thanh toán khi nhận: <strong>{formatVnd(order.total)}</strong></p>
+        <p className="muted">Shop sẽ gọi số {order.customerPhone} để xác nhận đơn.</p>
+        <div className="row gap">
+          {user ? <Link className="button primary" href="/tai-khoan/don-hang">Xem đơn mua</Link>
+            : <Link className="button primary" href={`/don-hang?code=${order.code}`}>Tra cứu đơn</Link>}
+          <Link className="button outline" href="/">Tiếp tục mua sắm</Link>
+        </div>
+      </div>
+    );
+  }
+  if (loadErr) return <div className="panel center"><p>{loadErr}</p><Link href="/">Xem sản phẩm</Link></div>;
+  if (!quote) return <p className="muted">Đang tải…</p>;
+  if (quote.items.length === 0) return <div className="panel center"><p>Giỏ hàng trống.</p><Link href="/">Xem sản phẩm</Link></div>;
+
+  return (
+    <form className="checkout" onSubmit={submit}>
+      <section className="panel address-panel">
+        <h2>📍 Địa chỉ nhận hàng</h2>
+        {user === null && <p className="small muted"><Link href="/dang-nhap?next=/thanh-toan">Đăng nhập</Link> để dùng sổ địa chỉ và theo dõi đơn.</p>}
+        {addresses.length > 0 && (
+          <div className="addr-list">
+            {addresses.map((a) => (
+              <label key={a.id} className={addrId === a.id ? "addr selected" : "addr"}>
+                <input type="radio" name="addr" checked={addrId === a.id} onChange={() => setAddrId(a.id)} />
+                <span><b>{a.recipient}</b> ({a.phone}){a.isDefault && <em className="tag">Mặc định</em>}<br />
+                  <span className="small muted">{[a.line1, a.ward, a.district, a.province].filter(Boolean).join(", ")}</span></span>
+              </label>
+            ))}
+            <label className={addrId === "new" ? "addr selected" : "addr"}>
+              <input type="radio" name="addr" checked={addrId === "new"} onChange={() => setAddrId("new")} /> Giao tới địa chỉ khác
+            </label>
+          </div>
+        )}
+        {addrId === "new" && (
+          <div className="form-grid">
+            <label>Họ tên *<input value={form.name} onChange={set("name")} required maxLength={120} autoComplete="name" /></label>
+            <label>Số điện thoại *<input value={form.phone} onChange={set("phone")} required pattern="^(0|\+84)[0-9]{9}$" autoComplete="tel" title="VD: 0912345678" /></label>
+            <label className="span2">Địa chỉ *<input value={form.line1} onChange={set("line1")} required maxLength={255} placeholder="Số nhà, đường" autoComplete="street-address" /></label>
+            <label>Phường/Xã<input value={form.ward} onChange={set("ward")} /></label>
+            <label>Quận/Huyện<input value={form.district} onChange={set("district")} /></label>
+            <label>Tỉnh/Thành phố *<input value={form.province} onChange={set("province")} required /></label>
+            <label>Email<input type="email" value={form.email} onChange={set("email")} autoComplete="email" /></label>
+          </div>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2>Sản phẩm</h2>
+        {quote.items.map((i) => (
+          <div key={i.sku} className="co-row">
+            <span className="thumb tiny">{i.imageUrl ? <img src={imgSize(i.imageUrl, 160)} alt="" width={60} height={60} /> : <span className="placeholder">{i.name.slice(0, 1)}</span>}</span>
+            <span className="grow">{i.name}{i.flashSale && <span className="flash-tag inline"><Icon name="bolt" label="Flash sale" /></span>}
+              {i.qty > i.available && <span className="error small block">Chỉ còn {i.available}</span>}</span>
+            <span>{i.listPrice > i.unitPrice && <s className="muted small">{formatVnd(i.listPrice)} </s>}{formatVnd(i.unitPrice)}</span>
+            <span>× {i.qty}</span>
+            <span className="price">{formatVnd(i.lineTotal)}</span>
+          </div>
+        ))}
+        <label className="note">Lời nhắn cho shop<textarea value={form.note} onChange={set("note")} maxLength={500} placeholder="VD: gọi trước khi giao" /></label>
+      </section>
+
+      <section className="panel">
+        <h2>🎟 Mã giảm giá</h2>
+        <div className="row gap">
+          <input value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} placeholder="Nhập mã" aria-label="Mã giảm giá" />
+          <button type="button" className="outline" onClick={() => setCoupon(couponInput.trim())} disabled={!couponInput.trim()}>Áp dụng</button>
+          {quote.couponCode && <button type="button" className="link" onClick={() => { setCoupon(""); setCouponInput(""); }}>Bỏ mã</button>}
+        </div>
+        {quote.couponError && <p className="error small">{quote.couponError}</p>}
+        {quote.couponCode && <p className="ok small">Đã áp dụng {quote.couponCode}: −{formatVnd(quote.discount)}</p>}
+        {coupons.length > 0 && (
+          <div className="coupon-pick">
+            {coupons.map((c) => (
+              <button type="button" key={c.code} className={quote.couponCode === c.code ? "chip selected" : "chip"}
+                onClick={() => { setCouponInput(c.code); setCoupon(c.code); }} disabled={quote.subtotal < c.minSubtotal}
+                title={quote.subtotal < c.minSubtotal ? `Đơn tối thiểu ${formatVnd(c.minSubtotal)}` : c.description}>
+                {c.code} · {c.type === "PERCENT" ? `-${c.value}%` : `-${formatVnd(c.value)}`}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="panel summary">
+        <h2>Thanh toán khi nhận hàng (COD)</h2>
+        <dl>
+          <dt>Tổng tiền hàng</dt><dd>{formatVnd(quote.subtotal)}</dd>
+          <dt>Phí vận chuyển</dt><dd>{quote.shippingFee === 0 ? "Miễn phí" : formatVnd(quote.shippingFee)}</dd>
+          {quote.discount > 0 && <><dt>Giảm giá</dt><dd className="accent">−{formatVnd(quote.discount)}</dd></>}
+          <dt className="total">Tổng thanh toán</dt><dd className="total big-price">{formatVnd(quote.total)}</dd>
+        </dl>
+        {quote.shippingFee > 0 && <p className="small muted">Mua thêm {formatVnd(quote.freeShippingThreshold - quote.subtotal)} để được miễn phí giao hàng.</p>}
+        {err && <p className="error" role="alert">{err}</p>}
+        <button className="primary big" disabled={busy || quote.items.some((i) => i.qty > i.available)}>{busy ? "Đang đặt…" : "Đặt hàng"}</button>
+      </section>
+    </form>
+  );
+}
