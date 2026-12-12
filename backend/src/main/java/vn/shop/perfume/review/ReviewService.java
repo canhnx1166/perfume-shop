@@ -28,7 +28,11 @@ public class ReviewService {
     ReviewService(JdbcClient jdbc, CacheManager caches) { this.jdbc = jdbc; this.caches = caches; }
 
     public record ReviewRequest(@Min(1) @Max(5) int rating, @Size(max = 2000) String content) {}
-    public record ReviewView(long id, String author, int rating, String content, String variantLabel, Instant createdAt) {}
+    public record ReviewView(long id, String author, int rating, String content, String variantLabel, Instant createdAt,
+                             List<CommentView> comments) {}
+    /** Bình luận dưới đánh giá; fromShop = shop phản hồi; mine = của người đang xem (được xóa). */
+    public record CommentView(long id, String author, boolean fromShop, String content, Instant createdAt, boolean mine) {}
+    public record CommentRequest(@NotBlank @Size(max = 1000) String content) {}
     public record ReviewSummary(Double average, int count, Map<Integer, Integer> distribution) {}
     public record Eligibility(boolean canReview, String reason) {}
 
@@ -47,7 +51,10 @@ public class ReviewService {
                 .param("p", pid).param("l", sz).param("o", (long) Math.max(page, 0) * sz);
         if (rating != null) q = q.param("rating", rating);
         List<ReviewView> rows = q.query((rs, i) -> new ReviewView(rs.getLong(1), maskName(rs.getString(2)), rs.getInt(3),
-                rs.getString(4), rs.getString(5), rs.getTimestamp(6).toInstant())).list();
+                rs.getString(4), rs.getString(5), rs.getTimestamp(6).toInstant(), List.of())).list();
+        Map<Long, List<CommentView>> comments = comments(rows.stream().map(ReviewView::id).toList());
+        rows = rows.stream().map(r -> new ReviewView(r.id(), r.author(), r.rating(), r.content(), r.variantLabel(), r.createdAt(),
+                comments.getOrDefault(r.id(), List.of()))).toList();
         return PageResponse.of(rows, Math.max(page, 0), sz, total);
     }
 
@@ -96,7 +103,68 @@ public class ReviewService {
                 SELECT r.id, COALESCE(u.full_name, r.author_name), r.rating, r.content, r.variant_label, r.created_at
                 FROM reviews r LEFT JOIN users u ON u.id = r.user_id WHERE r.id = :id
                 """).param("id", id).query((rs, i) -> new ReviewView(rs.getLong(1), maskName(rs.getString(2)), rs.getInt(3),
-                rs.getString(4), rs.getString(5), rs.getTimestamp(6).toInstant())).single();
+                rs.getString(4), rs.getString(5), rs.getTimestamp(6).toInstant(), List.of())).single();
+    }
+
+    // ======================= Bình luận dưới đánh giá =======================
+
+    /** Bình luận đang hiện của các đánh giá, cũ trước mới sau. */
+    private Map<Long, List<CommentView>> comments(List<Long> reviewIds) {
+        if (reviewIds.isEmpty()) return Map.of();
+        long me = CurrentUser.id().orElse(-1L);
+        Map<Long, List<CommentView>> out = new HashMap<>();
+        jdbc.sql("""
+                SELECT c.review_id, c.id, u.full_name, c.from_shop, c.content, c.created_at, c.user_id
+                FROM review_comments c JOIN users u ON u.id = c.user_id
+                WHERE c.review_id IN (:ids) AND c.approved ORDER BY c.created_at, c.id
+                """).param("ids", reviewIds).query((rs, i) -> {
+                    boolean shop = rs.getBoolean(4);
+                    out.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>()).add(new CommentView(rs.getLong(2),
+                            shop ? "Shop phản hồi" : maskName(rs.getString(3)), shop, rs.getString(5),
+                            rs.getTimestamp(6).toInstant(), rs.getLong(7) == me));
+                    return 0;
+                }).list();
+        return out;
+    }
+
+    /**
+     * Khách có tài khoản bình luận / hỏi thêm dưới đánh giá; ADMIN/STAFF bình luận thì hiện là "Shop phản hồi".
+     * Chỉ bình luận được dưới đánh giá đang hiện.
+     */
+    @Transactional
+    public CommentView comment(long reviewId, CommentRequest r) {
+        long uid = CurrentUser.id().orElseThrow(() -> ApiException.unauthorized("Cần đăng nhập"));
+        boolean visible = jdbc.sql("SELECT approved FROM reviews WHERE id = :id").param("id", reviewId).query(Boolean.class)
+                .optional().orElse(false);
+        if (!visible) throw ApiException.notFound("Đánh giá " + reviewId);
+        long id = jdbc.sql("""
+                INSERT INTO review_comments(review_id, user_id, from_shop, content) VALUES (:r, :u, :s, :c) RETURNING id
+                """).param("r", reviewId).param("u", uid).param("s", isStaff()).param("c", r.content().trim())
+                .query(Long.class).single();
+        return comments(List.of(reviewId)).get(reviewId).stream().filter(c -> c.id() == id).findFirst().orElseThrow();
+    }
+
+    /** Người viết xóa bình luận của mình; ADMIN/STAFF xóa được mọi bình luận. */
+    @Transactional
+    public void deleteComment(long commentId) {
+        long uid = CurrentUser.id().orElseThrow(() -> ApiException.unauthorized("Cần đăng nhập"));
+        int n = isStaff()
+                ? jdbc.sql("DELETE FROM review_comments WHERE id = :id").param("id", commentId).update()
+                : jdbc.sql("DELETE FROM review_comments WHERE id = :id AND user_id = :u").param("id", commentId).param("u", uid).update();
+        if (n == 0) throw ApiException.notFound("Bình luận " + commentId);
+    }
+
+    /** Admin ẩn/hiện bình luận vi phạm. */
+    @Transactional
+    public void setCommentApproved(long commentId, boolean approved) {
+        if (jdbc.sql("UPDATE review_comments SET approved = :a WHERE id = :id").param("a", approved).param("id", commentId).update() == 0)
+            throw ApiException.notFound("Bình luận " + commentId);
+    }
+
+    private static boolean isStaff() {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_STAFF".equals(a.getAuthority()));
     }
 
     // ======================= Sản phẩm chờ đánh giá =======================
@@ -195,17 +263,31 @@ public class ReviewService {
         evictProduct(slug);
     }
 
-    public record AdminReviewView(long id, String productName, String author, int rating, String content,
-                                  boolean approved, Instant createdAt) {}
+    public record AdminReviewView(long id, String productName, String productPath, String author, int rating, String content,
+                                  boolean approved, Instant createdAt, List<AdminCommentView> comments) {}
+    public record AdminCommentView(long id, String author, boolean fromShop, String content, boolean approved, Instant createdAt) {}
 
     @Transactional(readOnly = true)
     public List<AdminReviewView> adminList() {
-        return jdbc.sql("""
-                SELECT r.id, p.name, COALESCE(u.full_name, r.author_name), r.rating, r.content, r.approved, r.created_at
-                FROM reviews r JOIN products p ON p.id = r.product_id LEFT JOIN users u ON u.id = r.user_id
+        List<AdminReviewView> rows = jdbc.sql("""
+                SELECT r.id, p.name, '/nuoc-hoa/' || b.slug || '/' || p.slug, COALESCE(u.full_name, r.author_name), r.rating, r.content, r.approved, r.created_at
+                FROM reviews r JOIN products p ON p.id = r.product_id JOIN brands b ON b.id = p.brand_id LEFT JOIN users u ON u.id = r.user_id
                 ORDER BY r.created_at DESC LIMIT 200
-                """).query((rs, i) -> new AdminReviewView(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getInt(4),
-                rs.getString(5), rs.getBoolean(6), rs.getTimestamp(7).toInstant())).list();
+                """).query((rs, i) -> new AdminReviewView(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                rs.getInt(5), rs.getString(6), rs.getBoolean(7), rs.getTimestamp(8).toInstant(), new ArrayList<>())).list();
+        if (rows.isEmpty()) return rows;
+        Map<Long, AdminReviewView> byId = new HashMap<>();
+        rows.forEach(r -> byId.put(r.id(), r));
+        jdbc.sql("""
+                SELECT c.review_id, c.id, u.full_name, c.from_shop, c.content, c.approved, c.created_at
+                FROM review_comments c JOIN users u ON u.id = c.user_id WHERE c.review_id IN (:ids) ORDER BY c.created_at, c.id
+                """).param("ids", byId.keySet()).query((rs, i) -> {
+                    byId.get(rs.getLong(1)).comments().add(new AdminCommentView(rs.getLong(2),
+                            rs.getBoolean(4) ? "Shop · " + rs.getString(3) : rs.getString(3), rs.getBoolean(4), rs.getString(5),
+                            rs.getBoolean(6), rs.getTimestamp(7).toInstant()));
+                    return 0;
+                }).list();
+        return rows;
     }
 
     private boolean alreadyReviewed(long pid, long uid) {

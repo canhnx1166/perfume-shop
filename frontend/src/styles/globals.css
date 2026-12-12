@@ -289,6 +289,19 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .review-list { list-style: none; margin: 0; padding: 0; }
 .review-list > li { border-bottom: 1px solid var(--line); padding: 14px 0; }
 .review-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+/* Bình luận dưới đánh giá */
+.review-comments { margin: 8px 0 0 18px; }
+.review-comments ul { list-style: none; margin: 0 0 8px; padding: 0 0 0 12px; border-left: 2px solid var(--line); }
+.review-comments li { padding: 6px 0; }
+.review-comments li p { margin: 2px 0 0; }
+.review-comments li.from-shop { background: var(--brand-tint); padding: 6px 10px; border-radius: 4px; }
+.review-comments li.from-shop b { color: var(--brand-ink); }
+.review-comments .link-btn { background: none; border: 0; padding: 0; color: var(--brand-ink); cursor: pointer; height: auto; font-weight: 500; }
+.review-comments .link-btn:hover { text-decoration: underline; }
+.comment-form { display: flex; flex-direction: column; gap: 6px; max-width: 560px; }
+.comment-form textarea { min-height: 64px; }
+.comment-form .row-actions { display: flex; gap: 8px; }
+.comment-form .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }
 
 /* ---------- cart & checkout ---------- */
 .cart-page { display: flex; flex-direction: column; }

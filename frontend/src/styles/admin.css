@@ -302,3 +302,10 @@
 .admin-shell .badge.chaos-bad { background: var(--err-soft); color: var(--err); }
 .admin-shell .badge.chaos-warn { background: var(--accent-tint); color: var(--warn); }
 .admin-shell .split-even .panel textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 12.5px; }
+/* Bình luận dưới đánh giá (trang Đánh giá) */
+.admin-shell .admin-comments { list-style: none; margin: 8px 0 0; padding: 0 0 0 10px; border-left: 2px solid var(--line); }
+.admin-shell .admin-comments li { padding: 3px 0; }
+.admin-shell .admin-comments .badge { margin-left: 6px; }
+.admin-shell .admin-comment-actions { margin-left: 6px; white-space: nowrap; }
+.admin-shell .admin-reply { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.admin-shell .admin-reply textarea { width: 100%; }

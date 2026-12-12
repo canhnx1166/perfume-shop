@@ -126,6 +126,7 @@ app:
       - { name: register, method: POST, path: /api/v1/auth/register, capacity: 5, period: 10m }
       - { name: orders, method: POST, path: /api/v1/orders, capacity: 10, period: 1m }
       - { name: checkout, method: POST, path: "/api/v1/payments/*/checkout", capacity: 10, period: 1m, uri: "/api/v1/payments/{code}/checkout" }
+      - { name: review-comment, method: POST, path: "/api/v1/reviews/*/comments", capacity: 10, period: 10m, uri: "/api/v1/reviews/{id}/comments" }
       - { name: guest-review, method: POST, path: "/api/v1/orders/*/reviews", capacity: 10, period: 10m, uri: "/api/v1/orders/{code}/reviews" }
   # Báo cáo: timeout mỗi truy vấn và số file Excel/PDF được xuất cùng lúc (vượt thì 503 + Retry-After)
   reports:

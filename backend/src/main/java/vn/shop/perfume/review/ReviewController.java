@@ -52,6 +52,21 @@ class ReviewController {
         return svc.createForOrder(code, r);
     }
 
+    @PostMapping("/reviews/{id}/comments") @ResponseStatus(HttpStatus.CREATED) @SecurityRequirement(name = "bearer")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Bình luận dưới đánh giá (cần đăng nhập; ADMIN/STAFF hiện là shop phản hồi)")
+    ReviewService.CommentView comment(@PathVariable long id, @Valid @RequestBody ReviewService.CommentRequest r) {
+        return svc.comment(id, r);
+    }
+
+    @DeleteMapping("/reviews/comments/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) @SecurityRequirement(name = "bearer")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Xóa bình luận của mình (ADMIN/STAFF xóa được mọi bình luận)")
+    void deleteComment(@PathVariable long id) { svc.deleteComment(id); }
+
+    @PatchMapping("/admin/review-comments/{id}") @PreAuthorize("hasAnyRole('ADMIN','STAFF')") @SecurityRequirement(name = "bearer")
+    void approveComment(@PathVariable long id, @RequestBody Map<String, Boolean> body) {
+        svc.setCommentApproved(id, Boolean.TRUE.equals(body.get("approved")));
+    }
+
     @GetMapping("/admin/reviews") @PreAuthorize("hasAnyRole('ADMIN','STAFF')") @SecurityRequirement(name = "bearer")
     List<ReviewService.AdminReviewView> adminList() { return svc.adminList(); }
 

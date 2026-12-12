@@ -5,7 +5,8 @@ import { api } from "@/lib/auth";
 import { useAuth } from "@/lib/useAuth";
 import type { Page } from "@/lib/api";
 
-interface Review { id: number; author: string; rating: number; content?: string; variantLabel?: string; createdAt: string }
+interface Comment { id: number; author: string; fromShop: boolean; content: string; createdAt: string; mine: boolean }
+interface Review { id: number; author: string; rating: number; content?: string; variantLabel?: string; createdAt: string; comments: Comment[] }
 interface Summary { average?: number; count: number; distribution: Record<string, number> }
 
 export default function Reviews({ slug }: { slug: string }) {
@@ -23,8 +24,11 @@ export default function Reviews({ slug }: { slug: string }) {
     fetch(`/api/v1/products/${slug}/reviews/summary`).then((r) => r.json()).then(setSummary).catch(() => {});
     const q = new URLSearchParams({ page: String(p), size: "5" });
     if (filter) q.set("rating", String(filter));
-    fetch(`/api/v1/products/${slug}/reviews?${q}`).then((r) => r.json()).then(setPage).catch(() => {});
-  }, [slug, p, filter]);
+    // Gửi kèm token (nếu có) để biết bình luận nào là của mình; token hỏng thì đọc như khách
+    api<Page<Review>>(`/products/${slug}/reviews?${q}`)
+      .catch(() => fetch(`/api/v1/products/${slug}/reviews?${q}`).then((r) => r.json()))
+      .then(setPage).catch(() => {});
+  }, [slug, p, filter, user]);
 
   useEffect(load, [load]);
   // Đến từ nút "Đánh giá" ở trang đơn mua (#danh-gia): cuộn tới khi khung đánh giá đã có dữ liệu
@@ -93,6 +97,7 @@ export default function Reviews({ slug }: { slug: string }) {
             <div className="review-head"><b>{r.author}</b><Stars value={r.rating} /></div>
             <p className="muted small">{new Date(r.createdAt).toLocaleDateString("vi-VN")}{r.variantLabel ? ` · Phân loại: ${r.variantLabel}` : ""}</p>
             {r.content && <p>{r.content}</p>}
+            <ReviewComments review={r} loggedIn={!!user} onChange={load} />
           </li>
         ))}
       </ul>
@@ -104,5 +109,65 @@ export default function Reviews({ slug }: { slug: string }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** Bình luận dưới một đánh giá: ai có tài khoản cũng hỏi thêm được; shop (admin) trả lời hiện nhãn "Shop phản hồi". */
+function ReviewComments({ review, loggedIn, onChange }: { review: Review; loggedIn: boolean; onChange: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const comments = review.comments ?? [];
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true); setErr(null);
+    try {
+      await api(`/reviews/${review.id}/comments`, { method: "POST", json: { content: text } });
+      setText(""); setOpen(false); onChange();
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }
+  async function remove(id: number) {
+    if (!confirm("Xóa bình luận này?")) return;
+    try { await api(`/reviews/comments/${id}`, { method: "DELETE" }); onChange(); }
+    catch (e) { setErr((e as Error).message); }
+  }
+
+  return (
+    <div className="review-comments">
+      {comments.length > 0 && (
+        <ul>
+          {comments.map((c) => (
+            <li key={c.id} className={c.fromShop ? "from-shop" : ""}>
+              <div className="review-head">
+                <b>{c.author}</b>
+                <span className="muted small">{new Date(c.createdAt).toLocaleDateString("vi-VN")}</span>
+                {c.mine && <button type="button" className="link-btn small" onClick={() => remove(c.id)}>Xóa</button>}
+              </div>
+              <p>{c.content}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open ? (
+        <form className="comment-form" onSubmit={send}>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} autoFocus
+            placeholder={`Trả lời ${review.author}…`} />
+          {err && <p className="error">{err}</p>}
+          <div className="row-actions">
+            <button className="primary btn-sm" disabled={busy || !text.trim()}>Gửi bình luận</button>
+            <button type="button" className="outline btn-sm" onClick={() => { setOpen(false); setErr(null); }}>Hủy</button>
+          </div>
+        </form>
+      ) : loggedIn ? (
+        <button type="button" className="link-btn small" onClick={() => setOpen(true)}>
+          Bình luận{comments.length ? ` (${comments.length})` : ""}
+        </button>
+      ) : (
+        <Link className="small" href={`/dang-nhap?next=${encodeURIComponent(location.pathname + "#danh-gia")}`}>Đăng nhập để bình luận</Link>
+      )}
+    </div>
   );
 }

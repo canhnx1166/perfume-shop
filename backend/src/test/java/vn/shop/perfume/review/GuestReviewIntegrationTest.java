@@ -90,8 +90,37 @@ class GuestReviewIntegrationTest extends AbstractIntegrationTest {
         assertThat(detail.get("ratingAvg").asDouble()).isEqualTo(4.0);
         assertThat(call("GET", "/api/v1/products/" + slug + "/reviews", null, Map.of()).body().get("totalElements").asInt()).isEqualTo(1);
 
-        // Admin ẩn -> biến mất khỏi trang sản phẩm ngay
         long id = created.body().get("id").asLong();
+
+        // Bình luận dưới đánh giá: khách chưa đăng nhập không được; có tài khoản thì được; shop trả lời có nhãn riêng
+        assertThat(call("POST", "/api/v1/reviews/" + id + "/comments", Map.of("content", "Hỏi chút"), Map.of()).status()).isEqualTo(401);
+        Res reg = call("POST", "/api/v1/auth/register", Map.of("email", "cm" + System.nanoTime() + "@test.local",
+                "password", "password123", "fullName", "Phạm Minh Tuấn"), Map.of());
+        Map<String, String> me = Map.of("Authorization", "Bearer " + reg.body().get("accessToken").asString());
+        assertThat(call("POST", "/api/v1/reviews/" + id + "/comments", Map.of("content", "  "), me).status()).isEqualTo(400);
+        Res mine = call("POST", "/api/v1/reviews/" + id + "/comments", Map.of("content", "Bạn dùng mùa hè có gắt không?"), me);
+        assertThat(mine.status()).isEqualTo(201);
+        assertThat(mine.body().get("author").asString()).isEqualTo("Phạm M*** T***");
+        assertThat(mine.body().get("mine").asBoolean()).isTrue();
+        Res shop = call("POST", "/api/v1/reviews/" + id + "/comments", Map.of("content", "Mùa hè nên xịt 2-3 lần ạ"), admin);
+        assertThat(shop.body().get("fromShop").asBoolean()).isTrue();
+        assertThat(shop.body().get("author").asString()).isEqualTo("Shop phản hồi");
+        JsonNode comments = call("GET", "/api/v1/products/" + slug + "/reviews", null, Map.of()).body().get("content").get(0).get("comments");
+        assertThat(comments).hasSize(2);
+        assertThat(comments.get(0).get("mine").asBoolean()).as("khách xem không có bình luận của mình").isFalse();
+        assertThat(call("GET", "/api/v1/products/" + slug + "/reviews", null, me).body().get("content").get(0)
+                .get("comments").get(0).get("mine").asBoolean()).isTrue();
+        assertThat(call("DELETE", "/api/v1/reviews/comments/" + shop.body().get("id").asLong(), null, me).status())
+                .as("không xóa được bình luận của người khác").isEqualTo(404);
+        // Admin ẩn bình luận -> không còn hiện công khai, admin vẫn thấy
+        assertThat(call("PATCH", "/api/v1/admin/review-comments/" + mine.body().get("id").asLong(), Map.of("approved", false), admin)
+                .status()).isEqualTo(200);
+        assertThat(call("GET", "/api/v1/products/" + slug + "/reviews", null, Map.of()).body().get("content").get(0)
+                .get("comments")).hasSize(1);
+        assertThat(call("GET", "/api/v1/admin/reviews", null, admin).body().get(0).get("comments")).hasSize(2);
+        assertThat(call("DELETE", "/api/v1/reviews/comments/" + mine.body().get("id").asLong(), null, me).status()).isEqualTo(204);
+
+        // Admin ẩn -> biến mất khỏi trang sản phẩm ngay
         JsonNode adminList = call("GET", "/api/v1/admin/reviews", null, admin).body();
         assertThat(adminList.get(0).get("author").asString()).isEqualTo("Lê Thị Hoa");
         assertThat(call("PATCH", "/api/v1/admin/reviews/" + id, Map.of("approved", false), admin).status()).isEqualTo(200);
