@@ -289,6 +289,11 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .review-list { list-style: none; margin: 0; padding: 0; }
 .review-list > li { border-bottom: 1px solid var(--line); padding: 14px 0; }
 .review-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+/* Hướng dẫn ai được viết đánh giá / bình luận */
+.review-howto { border: 1px dashed var(--line); background: var(--brand-tint); border-radius: 4px; padding: 10px 14px; margin-bottom: 14px; }
+.review-howto p { margin: 0 0 4px; }
+.review-howto ul { margin: 0; padding-left: 18px; font-size: 14px; }
+.review-howto li { margin: 2px 0; }
 /* Bình luận dưới đánh giá */
 .review-comments { margin: 8px 0 0 18px; }
 .review-comments ul { list-style: none; margin: 0 0 8px; padding: 0 0 0 12px; border-left: 2px solid var(--line); }

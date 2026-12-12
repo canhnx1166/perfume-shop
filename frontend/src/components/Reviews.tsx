@@ -85,12 +85,18 @@ export default function Reviews({ slug }: { slug: string }) {
           <button className="primary">Gửi đánh giá</button>
         </form>
       ) : elig?.reason && (
-        <p className="muted small">
-          {elig.reason}{user === null && <> · <Link href={`/dang-nhap?next=${encodeURIComponent(location.pathname + "#danh-gia")}`}>Đăng nhập</Link>
-            {" "}· Mua không cần tài khoản? Đánh giá ở <Link href="/don-hang">trang tra cứu đơn</Link></>}
-        </p>
+        <div className="review-howto">
+          <p><b>{elig.reason}</b></p>
+          <ul>
+            <li>Đã mua và nhận hàng bằng tài khoản: {user === null
+              ? <Link href={`/dang-nhap?next=${encodeURIComponent(location.pathname + "#danh-gia")}`}>đăng nhập</Link>
+              : "đăng nhập"} rồi viết đánh giá ngay tại đây.</li>
+            <li>Mua không cần tài khoản: vào <Link href="/don-hang">Tra cứu đơn</Link>, nhập mã đơn và số điện thoại để đánh giá.</li>
+            <li>Muốn hỏi thêm người đã mua: {user === null ? "đăng nhập rồi " : ""}bấm <b>Bình luận</b> dưới một đánh giá.</li>
+          </ul>
+        </div>
       )}
-      {page && page.content.length === 0 && <p className="muted">Chưa có đánh giá nào{filter ? ` ${filter} sao` : ""}.</p>}
+      {page && page.content.length === 0 && <p className="muted">Chưa có đánh giá nào{filter ? ` ${filter} sao` : ""}. Khi có đánh giá, bạn bình luận được ngay bên dưới từng đánh giá.</p>}
       <ul className="review-list">
         {page?.content.map((r) => (
           <li key={r.id}>
