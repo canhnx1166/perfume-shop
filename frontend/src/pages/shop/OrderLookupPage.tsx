@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import OrderCard, { type OrderView } from "@/components/OrderCard";
 import { api } from "@/lib/auth";
 import { startPayment } from "@/lib/payment";
+import ReviewImagePicker from "@/components/pdp/ReviewImagePicker";
 import type { Reviewable } from "@/pages/shop/account/OrdersPage";
 
 /** Khách vãng lai tra cứu đơn bằng mã + SĐT; đơn chờ thanh toán thì trả tiếp, đơn đã giao thì đánh giá sản phẩm. */
@@ -56,6 +57,7 @@ export default function OrderLookup() {
 function GuestReviewForm({ r, code, phone, onDone }: { r: Reviewable; code: string; phone: string; onDone: () => void }) {
   const [rating, setRating] = useState(5);
   const [content, setContent] = useState("");
+  const [images, setImages] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const link = `/nuoc-hoa/${r.brandSlug}/${r.productSlug}`;
@@ -64,7 +66,7 @@ function GuestReviewForm({ r, code, phone, onDone }: { r: Reviewable; code: stri
     e.preventDefault();
     setBusy(true); setErr(null);
     try {
-      await api(`/orders/${encodeURIComponent(code)}/reviews`, { method: "POST", json: { phone, productSlug: r.productSlug, rating, content } });
+      await api(`/orders/${encodeURIComponent(code)}/reviews`, { method: "POST", json: { phone, productSlug: r.productSlug, rating, content, images } });
       onDone();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
@@ -83,6 +85,7 @@ function GuestReviewForm({ r, code, phone, onDone }: { r: Reviewable; code: stri
       </div>
       <textarea value={content} onChange={(e) => setContent(e.target.value)} maxLength={2000}
         placeholder="Mùi hương, độ lưu hương, độ tỏa… (không bắt buộc)" />
+      <ReviewImagePicker value={images} onChange={setImages} guest={{ code, phone }} />
       {err && <p className="error">{err}</p>}
       <button className="primary" disabled={busy}>{busy ? "Đang gửi…" : "Gửi đánh giá"}</button>
     </form>

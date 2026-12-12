@@ -31,6 +31,10 @@ export interface FlashItem {
   variantType: VariantType; imageUrl?: string; price: number; salePrice: number; quota: number; soldQty: number;
 }
 export interface FlashSale { id: number; name: string; startsAt: string; endsAt: string; items: FlashItem[] }
+export interface ShopInfo {
+  productCount: number; ratingCount: number; ratingAvg?: number; soldCount: number; joinedAt?: string;
+  shipping: { flatFee: number; freeThreshold: number };
+}
 export interface PublicCoupon { code: string; description?: string; type: "PERCENT" | "FIXED"; value: number; minSubtotal: number; maxDiscount?: number; endsAt?: string }
 
 export const formatVnd = (n?: number | null) =>

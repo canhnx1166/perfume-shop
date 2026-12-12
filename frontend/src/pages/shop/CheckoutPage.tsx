@@ -5,6 +5,7 @@ import { api } from "@/lib/auth";
 import { cartChanged, cartId } from "@/lib/cart";
 import { useAuth } from "@/lib/useAuth";
 import { formatVnd, type PublicCoupon } from "@/lib/api";
+import { SAVED_COUPON_KEY } from "@/components/AddToCart";
 import { imgSize } from "@/lib/img";
 import { startPayment, type MethodInfo, type PaymentMethod } from "@/lib/payment";
 
@@ -22,8 +23,9 @@ export default function CheckoutPage() {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [addrId, setAddrId] = useState<number | "new">("new");
   const [form, setForm] = useState({ name: "", phone: "", email: "", line1: "", ward: "", district: "", province: "", note: "" });
-  const [couponInput, setCouponInput] = useState("");
-  const [coupon, setCoupon] = useState("");
+  // Mã đã "Lưu" ở trang sản phẩm được điền sẵn
+  const [couponInput, setCouponInput] = useState(() => localStorage.getItem(SAVED_COUPON_KEY) ?? "");
+  const [coupon, setCoupon] = useState(() => localStorage.getItem(SAVED_COUPON_KEY) ?? "");
   const [coupons, setCoupons] = useState<PublicCoupon[]>([]);
   const [order, setOrder] = useState<OrderView | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -77,6 +79,7 @@ export default function CheckoutPage() {
       });
       setOrder(o);
       cartChanged();
+      if (quote?.couponCode) localStorage.removeItem(SAVED_COUPON_KEY);
       if (o.paymentMethod !== "COD") await pay(o, o.paymentMethod);
     } catch (e) {
       setErr((e as Error).message);

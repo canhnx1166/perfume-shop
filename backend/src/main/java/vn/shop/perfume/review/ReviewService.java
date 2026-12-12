@@ -1,6 +1,7 @@
 package vn.shop.perfume.review;
 
 import jakarta.validation.constraints.*;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.cache.Cache;
@@ -8,6 +9,8 @@ import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import vn.shop.perfume.catalog.ImageStore;
 import vn.shop.perfume.shared.ApiException;
 import vn.shop.perfume.shared.CacheNames;
 import vn.shop.perfume.shared.CurrentUser;
@@ -22,40 +25,75 @@ import vn.shop.perfume.shared.PageResponse;
 public class ReviewService {
     private static final String LABEL =
             "CASE v.type WHEN 'DECANT' THEN 'Chiết ' WHEN 'TESTER' THEN 'Tester ' ELSE '' END || v.volume_ml || 'ml'";
+    static final int MAX_IMAGES = 5;
+    static final long MAX_IMAGE_BYTES = 3L * 1024 * 1024;
     private final JdbcClient jdbc;
     private final CacheManager caches;
+    private final ImageStore images;
 
-    ReviewService(JdbcClient jdbc, CacheManager caches) { this.jdbc = jdbc; this.caches = caches; }
+    ReviewService(JdbcClient jdbc, CacheManager caches, ImageStore images) { this.jdbc = jdbc; this.caches = caches; this.images = images; }
 
-    public record ReviewRequest(@Min(1) @Max(5) int rating, @Size(max = 2000) String content) {}
+    /** images: URL ảnh đã tải lên qua POST /reviews/images (tối đa 5). */
+    public record ReviewRequest(@Min(1) @Max(5) int rating, @Size(max = 2000) String content,
+                                @Size(max = MAX_IMAGES) List<@NotBlank @Size(max = 500) String> images) {}
+    /** images: URL bản lớn (1200); likes = số lượt "Hữu ích"; liked = người đang xem đã bấm. */
     public record ReviewView(long id, String author, int rating, String content, String variantLabel, Instant createdAt,
-                             List<CommentView> comments) {}
+                             List<String> images, int likes, boolean liked, List<CommentView> comments) {}
     /** Bình luận dưới đánh giá; fromShop = shop phản hồi; mine = của người đang xem (được xóa). */
     public record CommentView(long id, String author, boolean fromShop, String content, Instant createdAt, boolean mine) {}
     public record CommentRequest(@NotBlank @Size(max = 1000) String content) {}
-    public record ReviewSummary(Double average, int count, Map<Integer, Integer> distribution) {}
+    /** withContent = số đánh giá có viết nội dung; withMedia = số đánh giá có ảnh. */
+    public record ReviewSummary(Double average, int count, Map<Integer, Integer> distribution, int withContent, int withMedia) {}
+    public record ImageUpload(String url, String thumbUrl) {}
+    public record LikeState(int likes, boolean liked) {}
     public record Eligibility(boolean canReview, String reason) {}
 
+    /**
+     * Đánh giá đang hiện, mới trước. Lọc: rating (1-5), withMedia (có ảnh), withContent (có viết bình luận).
+     */
     @Transactional(readOnly = true)
-    public PageResponse<ReviewView> list(String slug, Integer rating, int page, int size) {
+    public PageResponse<ReviewView> list(String slug, Integer rating, Boolean withMedia, Boolean withContent, int page, int size) {
         long pid = productId(slug);
         int sz = Math.clamp(size, 1, 50);
-        String filter = rating == null ? "" : " AND r.rating = :rating ";
+        StringBuilder filter = new StringBuilder();
+        if (rating != null) filter.append(" AND r.rating = :rating ");
+        if (Boolean.TRUE.equals(withMedia)) filter.append(" AND EXISTS(SELECT 1 FROM review_images i WHERE i.review_id = r.id) ");
+        if (Boolean.TRUE.equals(withContent)) filter.append(" AND length(btrim(coalesce(r.content, ''))) > 0 ");
         var count = jdbc.sql("SELECT count(*) FROM reviews r WHERE r.product_id = :p AND r.approved" + filter).param("p", pid);
         if (rating != null) count = count.param("rating", rating);
         long total = count.query(Long.class).single();
         var q = jdbc.sql("""
-                SELECT r.id, COALESCE(u.full_name, r.author_name), r.rating, r.content, r.variant_label, r.created_at
+                SELECT r.id, COALESCE(u.full_name, r.author_name), r.rating, r.content, r.variant_label, r.created_at,
+                       (SELECT count(*) FROM review_likes l WHERE l.review_id = r.id)::int,
+                       EXISTS(SELECT 1 FROM review_likes l WHERE l.review_id = r.id AND l.user_id = :me)
                 FROM reviews r LEFT JOIN users u ON u.id = r.user_id
-                WHERE r.product_id = :p AND r.approved""" + filter + " ORDER BY r.created_at DESC LIMIT :l OFFSET :o")
-                .param("p", pid).param("l", sz).param("o", (long) Math.max(page, 0) * sz);
+                WHERE r.product_id = :p AND r.approved""" + filter + " ORDER BY r.created_at DESC, r.id DESC LIMIT :l OFFSET :o")
+                .param("p", pid).param("me", CurrentUser.id().orElse(-1L)).param("l", sz).param("o", (long) Math.max(page, 0) * sz);
         if (rating != null) q = q.param("rating", rating);
         List<ReviewView> rows = q.query((rs, i) -> new ReviewView(rs.getLong(1), maskName(rs.getString(2)), rs.getInt(3),
-                rs.getString(4), rs.getString(5), rs.getTimestamp(6).toInstant(), List.of())).list();
-        Map<Long, List<CommentView>> comments = comments(rows.stream().map(ReviewView::id).toList());
-        rows = rows.stream().map(r -> new ReviewView(r.id(), r.author(), r.rating(), r.content(), r.variantLabel(), r.createdAt(),
-                comments.getOrDefault(r.id(), List.of()))).toList();
-        return PageResponse.of(rows, Math.max(page, 0), sz, total);
+                rs.getString(4), rs.getString(5), rs.getTimestamp(6).toInstant(), List.of(), rs.getInt(7), rs.getBoolean(8),
+                List.of())).list();
+        return PageResponse.of(withChildren(rows), Math.max(page, 0), sz, total);
+    }
+
+    /** Gắn ảnh + bình luận vào danh sách đánh giá (2 truy vấn cho cả trang). */
+    private List<ReviewView> withChildren(List<ReviewView> rows) {
+        List<Long> ids = rows.stream().map(ReviewView::id).toList();
+        Map<Long, List<CommentView>> comments = comments(ids);
+        Map<Long, List<String>> imgs = imagesOf(ids);
+        return rows.stream().map(r -> new ReviewView(r.id(), r.author(), r.rating(), r.content(), r.variantLabel(), r.createdAt(),
+                imgs.getOrDefault(r.id(), List.of()), r.likes(), r.liked(), comments.getOrDefault(r.id(), List.of()))).toList();
+    }
+
+    private Map<Long, List<String>> imagesOf(List<Long> reviewIds) {
+        if (reviewIds.isEmpty()) return Map.of();
+        Map<Long, List<String>> out = new HashMap<>();
+        jdbc.sql("SELECT review_id, url FROM review_images WHERE review_id IN (:ids) ORDER BY review_id, sort_order, id")
+                .param("ids", reviewIds).query((rs, i) -> {
+                    out.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>()).add(rs.getString(2));
+                    return 0;
+                }).list();
+        return out;
     }
 
     @Transactional(readOnly = true)
@@ -68,7 +106,12 @@ public class ReviewService {
                 .forEach(e -> dist.put(e.getKey(), e.getValue()));
         int count = dist.values().stream().mapToInt(Integer::intValue).sum();
         double sum = dist.entrySet().stream().mapToDouble(e -> e.getKey() * e.getValue()).sum();
-        return new ReviewSummary(count == 0 ? null : Math.round(sum / count * 10) / 10.0, count, dist);
+        int[] extra = jdbc.sql("""
+                SELECT count(*) FILTER (WHERE length(btrim(coalesce(r.content, ''))) > 0)::int,
+                       count(*) FILTER (WHERE EXISTS(SELECT 1 FROM review_images i WHERE i.review_id = r.id))::int
+                FROM reviews r WHERE r.product_id = :p AND r.approved
+                """).param("p", pid).query((rs, i) -> new int[]{rs.getInt(1), rs.getInt(2)}).single();
+        return new ReviewSummary(count == 0 ? null : Math.round(sum / count * 10) / 10.0, count, dist, extra[0], extra[1]);
     }
 
     @Transactional(readOnly = true)
@@ -92,18 +135,64 @@ public class ReviewService {
                 INSERT INTO reviews(product_id, user_id, order_id, rating, content, variant_label)
                 VALUES (:p, :u, :o, :r, :c, :v) RETURNING id
                 """).param("p", pid).param("u", uid).param("o", order.get("order_id")).param("r", r.rating())
-                .param("c", r.content() == null ? null : r.content().trim()).param("v", order.get("label"))
+                .param("c", r.content() == null || r.content().isBlank() ? null : r.content().trim()).param("v", order.get("label"))
                 .query(Long.class).single();
+        attachImages(id, r.images());
         evictProduct(slug);
         return view(id);
     }
 
     private ReviewView view(long id) {
-        return jdbc.sql("""
+        ReviewView r = jdbc.sql("""
                 SELECT r.id, COALESCE(u.full_name, r.author_name), r.rating, r.content, r.variant_label, r.created_at
                 FROM reviews r LEFT JOIN users u ON u.id = r.user_id WHERE r.id = :id
                 """).param("id", id).query((rs, i) -> new ReviewView(rs.getLong(1), maskName(rs.getString(2)), rs.getInt(3),
-                rs.getString(4), rs.getString(5), rs.getTimestamp(6).toInstant(), List.of())).single();
+                rs.getString(4), rs.getString(5), rs.getTimestamp(6).toInstant(), List.of(), 0, false, List.of())).single();
+        return withChildren(List.of(r)).getFirst();
+    }
+
+    // ======================= Ảnh trong đánh giá =======================
+
+    /**
+     * Khách tải ảnh lên trước khi gửi đánh giá. Cần đăng nhập, hoặc (khách vãng lai) mã đơn + SĐT của đơn đã giao.
+     * Ảnh chưa gắn vào đánh giá nào (review_id NULL) cho đến khi gửi đánh giá kèm URL này.
+     */
+    @Transactional
+    public ImageUpload uploadImage(MultipartFile file, String orderCode, String phone) throws IOException {
+        if (CurrentUser.id().isEmpty()) {
+            if (orderCode == null || orderCode.isBlank()) throw ApiException.unauthorized("Đăng nhập để tải ảnh đánh giá");
+            deliveredOrderOf(orderCode, phone);
+        }
+        ImageStore.Stored s = images.store("reviews", file, MAX_IMAGE_BYTES);
+        jdbc.sql("INSERT INTO review_images(url) VALUES (:u)").param("u", s.url()).update();
+        return new ImageUpload(s.url(), s.variants().getOrDefault("thumb", s.url()));
+    }
+
+    /** Gắn ảnh đã tải lên vào đánh giá vừa tạo; URL lạ hoặc đã dùng thì từ chối cả đánh giá. */
+    private void attachImages(long reviewId, List<String> urls) {
+        if (urls == null || urls.isEmpty()) return;
+        List<String> distinct = urls.stream().map(String::trim).distinct().toList();
+        if (distinct.size() > MAX_IMAGES) throw ApiException.unprocessable("Tối đa " + MAX_IMAGES + " ảnh");
+        for (int i = 0; i < distinct.size(); i++) {
+            int n = jdbc.sql("UPDATE review_images SET review_id = :r, sort_order = :o WHERE url = :u AND review_id IS NULL")
+                    .param("r", reviewId).param("o", i).param("u", distinct.get(i)).update();
+            if (n == 0) throw ApiException.unprocessable("Ảnh không hợp lệ hoặc đã dùng, hãy tải lại ảnh");
+        }
+    }
+
+    // ======================= Nút "Hữu ích" =======================
+
+    @Transactional
+    public LikeState like(long reviewId, boolean on) {
+        long uid = CurrentUser.id().orElseThrow(() -> ApiException.unauthorized("Cần đăng nhập"));
+        boolean visible = jdbc.sql("SELECT approved FROM reviews WHERE id = :id").param("id", reviewId).query(Boolean.class)
+                .optional().orElse(false);
+        if (!visible) throw ApiException.notFound("Đánh giá " + reviewId);
+        if (on) jdbc.sql("INSERT INTO review_likes(review_id, user_id) VALUES (:r, :u) ON CONFLICT DO NOTHING")
+                .param("r", reviewId).param("u", uid).update();
+        else jdbc.sql("DELETE FROM review_likes WHERE review_id = :r AND user_id = :u").param("r", reviewId).param("u", uid).update();
+        int likes = jdbc.sql("SELECT count(*)::int FROM review_likes WHERE review_id = :r").param("r", reviewId).query(Integer.class).single();
+        return new LikeState(likes, on);
     }
 
     // ======================= Bình luận dưới đánh giá =======================
@@ -190,7 +279,8 @@ public class ReviewService {
     // ======================= Khách vãng lai: đánh giá qua mã đơn + SĐT =======================
 
     public record GuestReviewRequest(@NotBlank String phone, @NotBlank String productSlug,
-                                     @Min(1) @Max(5) int rating, @Size(max = 2000) String content) {}
+                                     @Min(1) @Max(5) int rating, @Size(max = 2000) String content,
+                                     @Size(max = MAX_IMAGES) List<@NotBlank @Size(max = 500) String> images) {}
 
     /** Sản phẩm của đơn đã giao (khớp SĐT đặt hàng), kèm cờ đã đánh giá chưa. */
     @Transactional(readOnly = true)
@@ -229,6 +319,7 @@ public class ReviewService {
                 .param("c", r.content() == null || r.content().isBlank() ? null : r.content().trim())
                 .param("v", row.get("label")).param("a", row.get("customer_name"))
                 .query(Long.class).single();
+        attachImages(id, r.images());
         evictProduct(r.productSlug());
         return view(id);
     }

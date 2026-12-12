@@ -49,7 +49,7 @@ class SecurityConfig {
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/brands", "/api/v1/categories", "/api/v1/banners",
-                        "/api/v1/flash-sales/**", "/api/v1/coupons",
+                        "/api/v1/flash-sales/**", "/api/v1/coupons", "/api/v1/shop",
                         "/api/v1/notes", "/api/v1/seo/**").permitAll()
                 .requestMatchers("/api/v1/cart/**").permitAll()
                 // thanh toán: checkout tự kiểm SĐT/chủ đơn, callback/IPN tự kiểm chữ ký của cổng
@@ -58,6 +58,8 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/orders/*", "/api/v1/orders/*/reviewables").permitAll()
                 // đánh giá của khách vãng lai: service tự kiểm mã đơn + SĐT, đơn đã giao
                 .requestMatchers(HttpMethod.POST, "/api/v1/orders/*/reviews").permitAll()
+                // ảnh đánh giá: service tự kiểm (đã đăng nhập, hoặc mã đơn + SĐT đơn đã giao)
+                .requestMatchers(HttpMethod.POST, "/api/v1/reviews/images").permitAll()
                 // báo cáo cho n8n: controller tự kiểm header X-Webhook-Secret
                 .requestMatchers(HttpMethod.GET, "/api/v1/integration/n8n/**").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "STAFF")

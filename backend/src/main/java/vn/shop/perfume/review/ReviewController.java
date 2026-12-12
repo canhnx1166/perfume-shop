@@ -3,11 +3,14 @@ package vn.shop.perfume.review;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import vn.shop.perfume.shared.PageResponse;
 
 @RestController
@@ -19,11 +22,29 @@ class ReviewController {
     ReviewController(ReviewService svc) { this.svc = svc; }
 
     @GetMapping("/products/{slug}/reviews")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Đánh giá của sản phẩm. Lọc: rating=1..5, withMedia=true (có ảnh), withContent=true (có bình luận)")
     PageResponse<ReviewService.ReviewView> list(@PathVariable String slug, @RequestParam(required = false) Integer rating,
+                                                @RequestParam(required = false) Boolean withMedia,
+                                                @RequestParam(required = false) Boolean withContent,
                                                 @RequestParam(defaultValue = "0") int page,
                                                 @RequestParam(defaultValue = "10") int size) {
-        return svc.list(slug, rating, page, size);
+        return svc.list(slug, rating, withMedia, withContent, page, size);
     }
+
+    @PostMapping(path = "/reviews/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE) @ResponseStatus(HttpStatus.CREATED)
+    @io.swagger.v3.oas.annotations.Operation(summary = "Tải ảnh cho đánh giá (≤3 MB). Cần đăng nhập, hoặc orderCode + phone của đơn đã giao")
+    ReviewService.ImageUpload uploadImage(@RequestParam("file") MultipartFile file,
+                                          @RequestParam(required = false) String orderCode,
+                                          @RequestParam(required = false) String phone) throws IOException {
+        return svc.uploadImage(file, orderCode, phone);
+    }
+
+    @PutMapping("/reviews/{id}/like") @SecurityRequirement(name = "bearer")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Bấm \"Hữu ích\" cho đánh giá")
+    ReviewService.LikeState like(@PathVariable long id) { return svc.like(id, true); }
+
+    @DeleteMapping("/reviews/{id}/like") @SecurityRequirement(name = "bearer")
+    ReviewService.LikeState unlike(@PathVariable long id) { return svc.like(id, false); }
 
     @GetMapping("/products/{slug}/reviews/summary")
     ReviewService.ReviewSummary summary(@PathVariable String slug) { return svc.summary(slug); }

@@ -331,6 +331,9 @@ class ShopApiIntegrationTest extends AbstractIntegrationTest {
         assertThat(get("/api/v1/flash-sales/current").body().get("items").size()).isGreaterThan(0);
         assertThat(get("/api/v1/banners").body().size()).isGreaterThan(0);
         assertThat(get("/api/v1/coupons").body().size()).isGreaterThan(0);
+        Res shop = get("/api/v1/shop");
+        assertThat(shop.body().get("productCount").asInt()).isGreaterThan(0);
+        assertThat(shop.body().get("shipping").get("freeThreshold").asLong()).isPositive();
         Res sug = get("/api/v1/products/suggest?q=dio");
         assertThat(sug.body().get(0).get("type").asString()).isEqualTo("brand");
         assertThat(get("/api/v1/products?flashSale=true").body().get("totalElements").asLong()).isGreaterThanOrEqualTo(1);

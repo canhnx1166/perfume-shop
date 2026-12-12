@@ -38,6 +38,23 @@ class GuestReviewIntegrationTest extends AbstractIntegrationTest {
         return new Res(r.statusCode(), r.body().isBlank() ? null : json.readTree(r.body()));
     }
 
+    /** Tải 1 ảnh PNG nhỏ (multipart) lên /reviews/images. */
+    Res upload(String query) throws Exception {
+        var img = new java.awt.image.BufferedImage(40, 40, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", png);
+        String boundary = "----b" + System.nanoTime();
+        var body = new java.io.ByteArrayOutputStream();
+        body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\n"
+                + "Content-Type: image/png\r\n\r\n").getBytes());
+        body.write(png.toByteArray());
+        body.write(("\r\n--" + boundary + "--\r\n").getBytes());
+        HttpResponse<String> r = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/reviews/images" + query))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build(), HttpResponse.BodyHandlers.ofString());
+        return new Res(r.statusCode(), r.body().isBlank() ? null : json.readTree(r.body()));
+    }
+
     @Test
     void guestBuyerReviewsFromOrderLookupAndStarsShowImmediately() throws Exception {
         Map<String, String> admin = Map.of("Authorization", "Bearer " + call("POST", "/api/v1/auth/login",
@@ -77,8 +94,28 @@ class GuestReviewIntegrationTest extends AbstractIntegrationTest {
         assertThat(items.get(0).get("productSlug").asString()).isEqualTo(slug);
         assertThat(items.get(0).get("reviewed").asBoolean()).isFalse();
 
+        // Ảnh đính kèm: không đăng nhập thì phải có mã đơn + SĐT đúng của đơn đã giao
+        assertThat(upload("").status()).isEqualTo(401);
+        assertThat(upload("?orderCode=" + code + "&phone=0999999999").status()).isEqualTo(404);
+        Res img = upload("?orderCode=" + code + "&phone=0987000111");
+        assertThat(img.status()).isEqualTo(201);
+        String imgUrl = img.body().get("url").asString();
+        assertThat(imgUrl).contains("/reviews/");
+        Map<String, Object> forged = new java.util.HashMap<>(review);
+        forged.put("images", List.of("https://evil.example/x.jpg"));
+        assertThat(call("POST", "/api/v1/orders/" + code + "/reviews", forged, Map.of()).status())
+                .as("không gắn được ảnh không do server lưu").isEqualTo(422);
+        review = new java.util.HashMap<>(review);
+        review.put("images", List.of(imgUrl));
+
         Res created = call("POST", "/api/v1/orders/" + code + "/reviews", review, Map.of());
         assertThat(created.status()).isEqualTo(201);
+        assertThat(created.body().get("images").get(0).asString()).isEqualTo(imgUrl);
+        JsonNode sum = call("GET", "/api/v1/products/" + slug + "/reviews/summary", null, Map.of()).body();
+        assertThat(sum.get("withMedia").asInt()).isEqualTo(1);
+        assertThat(sum.get("withContent").asInt()).isEqualTo(1);
+        assertThat(call("GET", "/api/v1/products/" + slug + "/reviews?withMedia=true", null, Map.of()).body()
+                .get("totalElements").asInt()).isEqualTo(1);
         assertThat(created.body().get("author").asString()).isEqualTo("Lê T*** H***");
         assertThat(created.body().get("variantLabel").asString()).isEqualTo("Chiết 10ml");
         assertThat(call("POST", "/api/v1/orders/" + code + "/reviews", review, Map.of()).status()).isEqualTo(409);
@@ -97,6 +134,14 @@ class GuestReviewIntegrationTest extends AbstractIntegrationTest {
         Res reg = call("POST", "/api/v1/auth/register", Map.of("email", "cm" + System.nanoTime() + "@test.local",
                 "password", "password123", "fullName", "Phạm Minh Tuấn"), Map.of());
         Map<String, String> me = Map.of("Authorization", "Bearer " + reg.body().get("accessToken").asString());
+        // Nút "Hữu ích": cần đăng nhập, bấm lại không tăng thêm
+        assertThat(call("PUT", "/api/v1/reviews/" + id + "/like", null, Map.of()).status()).isEqualTo(401);
+        assertThat(call("PUT", "/api/v1/reviews/" + id + "/like", null, me).body().get("likes").asInt()).isEqualTo(1);
+        assertThat(call("PUT", "/api/v1/reviews/" + id + "/like", null, me).body().get("likes").asInt()).isEqualTo(1);
+        JsonNode liked = call("GET", "/api/v1/products/" + slug + "/reviews", null, me).body().get("content").get(0);
+        assertThat(liked.get("likes").asInt()).isEqualTo(1);
+        assertThat(liked.get("liked").asBoolean()).isTrue();
+        assertThat(call("DELETE", "/api/v1/reviews/" + id + "/like", null, me).body().get("likes").asInt()).isZero();
         assertThat(call("POST", "/api/v1/reviews/" + id + "/comments", Map.of("content", "  "), me).status()).isEqualTo(400);
         Res mine = call("POST", "/api/v1/reviews/" + id + "/comments", Map.of("content", "Bạn dùng mùa hè có gắt không?"), me);
         assertThat(mine.status()).isEqualTo(201);
