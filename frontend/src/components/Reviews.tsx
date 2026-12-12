@@ -27,6 +27,10 @@ export default function Reviews({ slug }: { slug: string }) {
   }, [slug, p, filter]);
 
   useEffect(load, [load]);
+  // Đến từ nút "Đánh giá" ở trang đơn mua (#danh-gia): cuộn tới khi khung đánh giá đã có dữ liệu
+  useEffect(() => {
+    if (elig && location.hash === "#danh-gia") document.getElementById("danh-gia")?.scrollIntoView({ behavior: "smooth" });
+  }, [elig]);
   useEffect(() => {
     if (user === undefined) return;
     if (!user) { setElig({ canReview: false, reason: "Đăng nhập để đánh giá" }); return; }
@@ -78,7 +82,8 @@ export default function Reviews({ slug }: { slug: string }) {
         </form>
       ) : elig?.reason && (
         <p className="muted small">
-          {elig.reason}{user === null && <> · <Link href={`/dang-nhap?next=${encodeURIComponent(`/`)}`}>Đăng nhập</Link></>}
+          {elig.reason}{user === null && <> · <Link href={`/dang-nhap?next=${encodeURIComponent(location.pathname + "#danh-gia")}`}>Đăng nhập</Link>
+            {" "}· Mua không cần tài khoản? Đánh giá ở <Link href="/don-hang">trang tra cứu đơn</Link></>}
         </p>
       )}
       {page && page.content.length === 0 && <p className="muted">Chưa có đánh giá nào{filter ? ` ${filter} sao` : ""}.</p>}

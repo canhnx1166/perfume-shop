@@ -5,7 +5,7 @@ import { STATUS_LABEL, type OrderStatus, type Page } from "@/lib/api";
 import Icon from "@/components/Icon";
 import { Alerts, EmptyState, Loading, PageHeader, Pager } from "@/components/admin/ui";
 
-const TABS: (OrderStatus | "")[] = ["", "NEW", "CONFIRMED", "SHIPPING", "DELIVERED", "CANCELLED"];
+const TABS: (OrderStatus | "")[] = ["", "NEW", "PENDING_PAYMENT", "CONFIRMED", "SHIPPING", "DELIVERED", "CANCELLED"];
 const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string }[]>> = {
   NEW: [{ to: "CONFIRMED", label: "Xác nhận" }, { to: "CANCELLED", label: "Hủy" }],
   PENDING_PAYMENT: [{ to: "CANCELLED", label: "Hủy" }],
@@ -31,6 +31,14 @@ export default function AdminOrders() {
     api<Record<string, number>>("/admin/orders/counts").then(setCounts).catch(() => {});
   }, [tab, p, query]);
   useEffect(load, [load]);
+
+  async function markPaid(o: OrderView) {
+    const what = o.paymentMethod === "BANK_TRANSFER" ? `khoản chuyển khoản nội dung "${o.code}"` : "tiền của đơn này";
+    if (!confirm(`Đã đối chiếu sao kê/cổng và nhận đủ ${new Intl.NumberFormat("vi-VN").format(o.total)}₫ — ${what}?`)) return;
+    setErr(null);
+    try { await api(`/admin/orders/${o.code}/mark-paid`, { method: "POST" }); load(); }
+    catch (e) { setErr((e as Error).message); }
+  }
 
   async function move(code: string, to: OrderStatus) {
     let note: string | null = null;
@@ -59,9 +67,16 @@ export default function AdminOrders() {
       {!page && <Loading />}
       {page?.content.length === 0 && <section className="panel"><EmptyState title="Không có đơn hàng">{query ? "Không tìm thấy đơn phù hợp." : "Chưa có đơn ở trạng thái này."}</EmptyState></section>}
       {page?.content.map((o) => (
-        <OrderCard key={o.code} o={o} actions={NEXT[o.status]?.map((n) => (
-          <button key={n.to} className={n.to === "CANCELLED" ? "outline" : "primary"} onClick={() => move(o.code, n.to)}>{n.label}</button>
-        ))} />
+        <OrderCard key={o.code} o={o} actions={<>
+          {o.status === "PENDING_PAYMENT" && o.paymentStatus === "UNPAID" && (
+            <button className="primary" onClick={() => markPaid(o)}>{o.paymentMethod === "BANK_TRANSFER" ? "Đã nhận chuyển khoản" : "Xác nhận đã nhận tiền"}</button>
+          )}
+          {NEXT[o.status]?.map((n) => (
+            <button key={n.to} className={n.to === "CANCELLED" ? "outline" : "primary"} onClick={() => move(o.code, n.to)}>
+              {n.to === "DELIVERED" && o.paymentStatus === "PAID" ? "Đã giao" : n.label}
+            </button>
+          ))}
+        </>} />
       ))}
       {page && page.totalPages > 1 && <section className="panel card-flush"><Pager page={p} totalPages={page.totalPages} onChange={setP} /></section>}
     </div>

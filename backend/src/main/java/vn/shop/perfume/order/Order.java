@@ -24,6 +24,8 @@ public class Order {
     private PaymentMethod paymentMethod;
     @Enumerated(EnumType.STRING)
     private PaymentStatus paymentStatus = PaymentStatus.UNPAID;
+    private String paymentProvider;
+    private String paymentRef;
     private String idempotencyKey;
     private String requestHash;
     private String customerName;
@@ -80,6 +82,19 @@ public class Order {
         this.updatedAt = paidAt;
     }
 
+    /** Lần tạo phiên thanh toán gần nhất: cổng nào, mã giao dịch phía shop (để tra cứu khi IPN không tới). */
+    void paymentAttempt(String provider, String ref) {
+        this.paymentProvider = provider;
+        this.paymentRef = ref;
+        this.updatedAt = Instant.now();
+    }
+
+    /** Khách đổi phương thức trả trước khác khi lần thanh toán trước không thành. */
+    void changePaymentMethod(PaymentMethod method) {
+        this.paymentMethod = method;
+        this.updatedAt = Instant.now();
+    }
+
     void cancel(String reason) { moveTo(OrderStatus.CANCELLED); this.cancelReason = reason; }
 
     public Long getId() { return id; }
@@ -92,6 +107,8 @@ public class Order {
     public long getTotal() { return total; }
     public PaymentMethod getPaymentMethod() { return paymentMethod; }
     public PaymentStatus getPaymentStatus() { return paymentStatus; }
+    public String getPaymentProvider() { return paymentProvider; }
+    public String getPaymentRef() { return paymentRef; }
     public String getIdempotencyKey() { return idempotencyKey; }
     public String getRequestHash() { return requestHash; }
     public String getCustomerName() { return customerName; }

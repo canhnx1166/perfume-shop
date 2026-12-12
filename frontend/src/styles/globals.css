@@ -572,3 +572,15 @@ a:hover .arrow, button:hover .arrow { transform: translateX(4px); }
 }
 
 @media (prefers-reduced-motion: reduce) { .thumb img, .arrow, .mini-banner::after { transition: none; } }
+
+/* ===== Thanh toán online ===== */
+.pay-methods .addr { align-items: center; }
+.pay-logo { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; font-weight: 800; font-size: 13px; color: #fff; background: var(--ink); }
+.pay-momo { background: #a50064; } .pay-zalopay { background: #0068ff; } .pay-bank_transfer { background: #0a7d4f; } .pay-card { background: #1a1f71; } .pay-cod { background: var(--muted, #6b6b6b); }
+.center-row { justify-content: center; }
+.pay-bank-body { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; margin: 16px 0; }
+.pay-bank-body img { border: 1px solid var(--line); border-radius: 8px; background: #fff; max-width: 100%; height: auto; }
+.pay-bank-body dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
+.pay-bank-body dt { color: var(--muted, #6b6b6b); }
+.pay-bank-body dd { margin: 0; }
+.guest-review { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }

@@ -33,7 +33,7 @@ class OrderMapperEquivalenceTest extends AbstractIntegrationTest {
 
     // ---- bản map viết tay cũ ----
     static OrderView legacy(Order o, AddressRequest addr, List<StatusEvent> hist) {
-        return new OrderView(o.getCode(), o.getStatus(), o.getPaymentMethod(), o.getPaymentStatus(), o.getCustomerName(),
+        return new OrderView(o.getCode(), o.getStatus(), o.getPaymentMethod(), o.getPaymentStatus(), o.getPaymentProvider(), o.getCustomerName(),
                 o.getCustomerPhone(), o.getCustomerEmail(), addr, o.getNote(),
                 o.getItems().stream().map(i -> new OrderItemView(i.getSkuSnapshot(), i.getProductNameSnapshot(),
                         i.getUnitPrice(), i.getListPrice(), i.getQty(), i.lineTotal())).toList(),

@@ -39,7 +39,7 @@ public final class OrderDtos {
 
     public record StatusEvent(OrderStatus status, String note, Instant at) {}
 
-    public record OrderView(String code, OrderStatus status, PaymentMethod paymentMethod, PaymentStatus paymentStatus,
+    public record OrderView(String code, OrderStatus status, PaymentMethod paymentMethod, PaymentStatus paymentStatus, String paymentProvider,
                             String customerName, String customerPhone, String customerEmail,
                             AddressRequest shippingAddress, String note,
                             List<OrderItemView> items, long subtotal, long discount, String couponCode,

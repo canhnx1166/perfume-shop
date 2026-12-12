@@ -76,17 +76,21 @@ app:
     flat-fee: 30000
     free-threshold: 1000000
   orders:
-    payment-timeout: PT30M
-    # Job hủy đơn chờ thanh toán online quá hạn: tắt cho tới khi bật cổng thanh toán
+    # Đơn trả trước chưa thanh toán: quá hạn thì job tự hủy và trả kho (chuyển khoản đối soát tay cho hạn dài hơn)
+    payment-timeout: ${ORDER_PAYMENT_TIMEOUT:PT30M}
+    bank-transfer-timeout: ${ORDER_BANK_TRANSFER_TIMEOUT:PT24H}
     auto-cancel:
-      enabled: ${ORDER_AUTO_CANCEL:false}
+      enabled: ${ORDER_AUTO_CANCEL:true}
       interval: PT5M
-  # Thanh toán online: mặc định none (chỉ COD). Khóa sandbox/thật CHỈ đặt qua biến môi trường.
+  # Thanh toán online. Mỗi cổng TỰ BẬT khi đủ khóa; thiếu khóa thì phương thức đó không hiện ở trang thanh toán.
+  # Khóa sandbox/thật CHỈ đặt qua biến môi trường (.env), không ghi vào đây.
   payment:
-    provider: ${PAYMENT_PROVIDER:none}
     return-url: ${PAYMENT_RETURN_URL:http://localhost:3000/thanh-toan/ket-qua}
+    # Địa chỉ backend cổng gọi được từ Internet (IPN MoMo, callback ZaloPay). localhost: cổng không gọi tới,
+    # trang kết quả tự tra cứu trạng thái ở cổng nên vẫn chạy được khi phát triển.
+    public-api-url: ${PAYMENT_PUBLIC_API_URL:http://localhost:8080}
     connect-timeout: 3s
-    read-timeout: 10s
+    read-timeout: 15s
     vnpay:
       tmn-code: ${VNPAY_TMN_CODE:}
       hash-secret: ${VNPAY_HASH_SECRET:}
@@ -96,12 +100,22 @@ app:
       access-key: ${MOMO_ACCESS_KEY:}
       secret-key: ${MOMO_SECRET_KEY:}
       endpoint: ${MOMO_ENDPOINT:https://test-payment.momo.vn}
-      ipn-url: ${MOMO_IPN_URL:http://localhost:8080/api/v1/payments/momo/ipn}
+    zalopay:
+      app-id: ${ZALOPAY_APP_ID:}
+      key1: ${ZALOPAY_KEY1:}
+      key2: ${ZALOPAY_KEY2:}
+      endpoint: ${ZALOPAY_ENDPOINT:https://sb-openapi.zalopay.vn}
     payos:
       client-id: ${PAYOS_CLIENT_ID:}
       api-key: ${PAYOS_API_KEY:}
       checksum-key: ${PAYOS_CHECKSUM_KEY:}
       endpoint: ${PAYOS_ENDPOINT:https://api-merchant.payos.vn}
+    # Chuyển khoản VietQR đối soát tay (dùng khi chưa có PayOS). bin: mã BIN NAPAS, VD 970436 = Vietcombank
+    bank:
+      bin: ${BANK_BIN:}
+      account-no: ${BANK_ACCOUNT_NO:}
+      account-name: ${BANK_ACCOUNT_NAME:}
+      bank-name: ${BANK_NAME:}
   # Giới hạn tần suất theo IP (Bucket4j). backend: memory | redis (GĐ2)
   rate-limit:
     enabled: ${RATE_LIMIT_ENABLED:true}
@@ -112,6 +126,7 @@ app:
       - { name: register, method: POST, path: /api/v1/auth/register, capacity: 5, period: 10m }
       - { name: orders, method: POST, path: /api/v1/orders, capacity: 10, period: 1m }
       - { name: checkout, method: POST, path: "/api/v1/payments/*/checkout", capacity: 10, period: 1m, uri: "/api/v1/payments/{code}/checkout" }
+      - { name: guest-review, method: POST, path: "/api/v1/orders/*/reviews", capacity: 10, period: 10m, uri: "/api/v1/orders/{code}/reviews" }
   # Báo cáo: timeout mỗi truy vấn và số file Excel/PDF được xuất cùng lúc (vượt thì 503 + Retry-After)
   reports:
     query-timeout-seconds: ${REPORT_QUERY_TIMEOUT_SECONDS:15}

@@ -55,7 +55,9 @@ class SecurityConfig {
                 // thanh toán: checkout tự kiểm SĐT/chủ đơn, callback/IPN tự kiểm chữ ký của cổng
                 .requestMatchers("/api/v1/payments/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/orders", "/api/v1/orders/quote").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/orders/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/orders/*", "/api/v1/orders/*/reviewables").permitAll()
+                // đánh giá của khách vãng lai: service tự kiểm mã đơn + SĐT, đơn đã giao
+                .requestMatchers(HttpMethod.POST, "/api/v1/orders/*/reviews").permitAll()
                 // báo cáo cho n8n: controller tự kiểm header X-Webhook-Secret
                 .requestMatchers(HttpMethod.GET, "/api/v1/integration/n8n/**").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "STAFF")

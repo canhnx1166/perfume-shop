@@ -6,11 +6,14 @@ import { cartChanged, cartId } from "@/lib/cart";
 import { useAuth } from "@/lib/useAuth";
 import { formatVnd, type PublicCoupon } from "@/lib/api";
 import { imgSize } from "@/lib/img";
+import { startPayment, type MethodInfo, type PaymentMethod } from "@/lib/payment";
 
 interface QuoteLine { sku: string; name: string; imageUrl?: string; unitPrice: number; listPrice: number; flashSale: boolean; qty: number; available: number; lineTotal: number }
 interface Quote { items: QuoteLine[]; subtotal: number; discount: number; couponCode?: string; couponError?: string; shippingFee: number; total: number; freeShippingThreshold: number }
 interface Address { id: number; recipient: string; phone: string; line1: string; ward?: string; district?: string; province: string; isDefault: boolean }
-interface OrderView { code: string; total: number; customerPhone: string }
+interface OrderView { code: string; total: number; customerPhone: string; paymentMethod: PaymentMethod }
+
+const PAY_ICON: Record<PaymentMethod, string> = { COD: "₫", MOMO: "M", ZALOPAY: "Z", BANK_TRANSFER: "QR", CARD: "▭" };
 
 export default function CheckoutPage() {
   const user = useAuth();
@@ -25,6 +28,10 @@ export default function CheckoutPage() {
   const [order, setOrder] = useState<OrderView | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [methods, setMethods] = useState<MethodInfo[]>([]);
+  const [method, setMethod] = useState<PaymentMethod>("COD");
+  // Đơn trả trước đã tạo nhưng chưa mở được cổng (cổng lỗi): cho thử lại / đổi phương thức, không đặt đơn mới
+  const [payErr, setPayErr] = useState<string | null>(null);
   // Một key cho mỗi lần mở trang: bấm 2 lần / mạng chập chờn gửi lại vẫn chỉ ra 1 đơn.
   // Đổi nội dung đơn (mã giảm giá, địa chỉ) thì sinh key mới, tránh lỗi "key đã dùng cho đơn khác".
   const idemKey = useRef("");
@@ -39,7 +46,12 @@ export default function CheckoutPage() {
     } catch (e) { setLoadErr((e as Error).message); }
   }, [coupon, phone]);
 
-  useEffect(() => { idemKey.current = crypto.randomUUID(); fetch("/api/v1/coupons").then((r) => r.json()).then(setCoupons).catch(() => {}); }, []);
+  useEffect(() => {
+    idemKey.current = crypto.randomUUID();
+    fetch("/api/v1/coupons").then((r) => r.json()).then(setCoupons).catch(() => {});
+    fetch("/api/v1/payments/methods").then((r) => r.json()).then(setMethods)
+      .catch(() => setMethods([{ method: "COD", label: "Thanh toán khi nhận hàng (COD)", description: "" }]));
+  }, []);
   useEffect(() => { refreshQuote(); idemKey.current = crypto.randomUUID(); }, [refreshQuote]);
   useEffect(() => {
     if (!user) return;
@@ -57,7 +69,7 @@ export default function CheckoutPage() {
       const o = await api<OrderView>("/orders", {
         method: "POST", headers: { "Idempotency-Key": idemKey.current },
         json: {
-          cartId: cartId(), paymentMethod: "COD", couponCode: quote?.couponCode ?? null, note: form.note || null,
+          cartId: cartId(), paymentMethod: method, couponCode: quote?.couponCode ?? null, note: form.note || null,
           customerName: a ? a.recipient : form.name, customerPhone: a ? a.phone : form.phone, customerEmail: form.email || null,
           shippingAddress: a ? { line1: a.line1, ward: a.ward ?? null, district: a.district ?? null, province: a.province }
             : { line1: form.line1, ward: form.ward || null, district: form.district || null, province: form.province },
@@ -65,6 +77,7 @@ export default function CheckoutPage() {
       });
       setOrder(o);
       cartChanged();
+      if (o.paymentMethod !== "COD") await pay(o, o.paymentMethod);
     } catch (e) {
       setErr((e as Error).message);
       idemKey.current = crypto.randomUUID();
@@ -72,6 +85,33 @@ export default function CheckoutPage() {
     } finally { setBusy(false); }
   }
 
+  async function pay(o: OrderView, m: PaymentMethod) {
+    setPayErr(null); setBusy(true);
+    try { await startPayment(o.code, o.customerPhone, m); }
+    catch (e) { setPayErr((e as Error).message); setBusy(false); }
+  }
+
+  if (order && order.paymentMethod !== "COD") {
+    const others = methods.filter((m) => m.method !== "COD");
+    return (
+      <div className="panel center done">
+        {payErr ? <>
+          <h1>Đã tạo đơn {order.code}</h1>
+          <p className="error" role="alert">Chưa mở được trang thanh toán: {payErr}</p>
+          <p className="muted">Đơn được giữ {order.paymentMethod === "BANK_TRANSFER" ? "24 giờ" : "30 phút"} để bạn thanh toán. Thử lại hoặc chọn cách khác:</p>
+          <div className="row gap wrap center-row">
+            {others.map((m) => (
+              <button key={m.method} className={m.method === order.paymentMethod ? "primary" : "outline"} disabled={busy}
+                onClick={() => pay({ ...order, paymentMethod: m.method }, m.method)}>{m.label}</button>
+            ))}
+          </div>
+        </> : <>
+          <h1>Đang chuyển tới trang thanh toán…</h1>
+          <p className="muted">Mã đơn {order.code} · {formatVnd(order.total)}</p>
+        </>}
+      </div>
+    );
+  }
   if (order) {
     return (
       <div className="panel center done">
@@ -160,8 +200,22 @@ export default function CheckoutPage() {
         )}
       </section>
 
+      <section className="panel">
+        <h2>Phương thức thanh toán</h2>
+        <div className="addr-list pay-methods" role="radiogroup" aria-label="Phương thức thanh toán">
+          {methods.map((m) => (
+            <label key={m.method} className={method === m.method ? "addr selected" : "addr"}>
+              <input type="radio" name="pay" checked={method === m.method} onChange={() => setMethod(m.method)} />
+              <span className={`pay-logo pay-${m.method.toLowerCase()}`} aria-hidden>{PAY_ICON[m.method]}</span>
+              <span><b>{m.label}</b><br /><span className="small muted">{m.description}</span></span>
+            </label>
+          ))}
+        </div>
+        {method !== "COD" && <p className="small muted">Bạn sẽ được chuyển sang trang thanh toán ngay sau khi đặt. Đơn chưa thanh toán sẽ tự hủy sau {method === "BANK_TRANSFER" ? "24 giờ" : "30 phút"}.</p>}
+      </section>
+
       <section className="panel summary">
-        <h2>Thanh toán khi nhận hàng (COD)</h2>
+        <h2>{methods.find((m) => m.method === method)?.label ?? "Thanh toán khi nhận hàng (COD)"}</h2>
         <dl>
           <dt>Tổng tiền hàng</dt><dd>{formatVnd(quote.subtotal)}</dd>
           <dt>Phí vận chuyển</dt><dd>{quote.shippingFee === 0 ? "Miễn phí" : formatVnd(quote.shippingFee)}</dd>
@@ -170,7 +224,7 @@ export default function CheckoutPage() {
         </dl>
         {quote.shippingFee > 0 && <p className="small muted">Mua thêm {formatVnd(quote.freeShippingThreshold - quote.subtotal)} để được miễn phí giao hàng.</p>}
         {err && <p className="error" role="alert">{err}</p>}
-        <button className="primary big" disabled={busy || quote.items.some((i) => i.qty > i.available)}>{busy ? "Đang đặt…" : "Đặt hàng"}</button>
+        <button className="primary big" disabled={busy || quote.items.some((i) => i.qty > i.available)}>{busy ? "Đang đặt…" : method === "COD" ? "Đặt hàng" : "Đặt hàng và thanh toán"}</button>
       </section>
     </form>
   );

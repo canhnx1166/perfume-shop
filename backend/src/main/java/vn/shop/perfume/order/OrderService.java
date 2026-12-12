@@ -9,6 +9,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -44,16 +45,26 @@ public class OrderService {
     private final TransactionTemplate tx;
     private final ApplicationEventPublisher events;
     private final OrderMapper mapper;
+    private final ObjectProvider<PaymentMethodPolicy> paymentPolicy;
     private final SecureRandom random = new SecureRandom();
 
     OrderService(OrderRepository orders, VariantLookup variants, InventoryService inventory, PromotionService promotions,
                  CartService carts, ShippingProperties shipping, JsonMapper json, JdbcClient jdbc,
-                 PlatformTransactionManager txm, ApplicationEventPublisher events, OrderMapper mapper) {
+                 PlatformTransactionManager txm, ApplicationEventPublisher events, OrderMapper mapper,
+                 ObjectProvider<PaymentMethodPolicy> paymentPolicy) {
         this.orders = orders; this.variants = variants; this.inventory = inventory; this.promotions = promotions;
         this.carts = carts; this.shipping = shipping; this.json = json; this.jdbc = jdbc;
         this.tx = new TransactionTemplate(txm);
         this.events = events;
         this.mapper = mapper;
+        this.paymentPolicy = paymentPolicy;
+    }
+
+    /** COD luôn bật; phương thức trả trước chỉ bật khi module payment có đủ khóa của cổng tương ứng. */
+    public boolean paymentEnabled(PaymentMethod m) {
+        if (m == PaymentMethod.COD) return true;
+        PaymentMethodPolicy p = paymentPolicy.getIfAvailable();
+        return p != null && p.enabled(m);
     }
 
     public record PlaceResult(OrderView order, boolean replayed) {}
@@ -119,11 +130,15 @@ public class OrderService {
     }
 
     private OrderView doPlace(String key, String hash, PlaceOrderRequest req) {
+        if (!paymentEnabled(req.paymentMethod())) {
+            throw ApiException.unprocessable("Phương thức thanh toán " + req.paymentMethod() + " hiện chưa bật");
+        }
         Map<String, Integer> qtyBySku = mergeLines(resolveItems(req.cartId(), req.items()));
         Map<String, VariantSnapshot> snaps = loadSellable(qtyBySku.keySet());
 
+        // Trả trước: chờ cổng xác nhận tiền (PENDING_PAYMENT), quá hạn thì job tự hủy và trả kho
         Order order = new Order(newCode(), CurrentUser.id().orElse(null),
-                OrderStatus.NEW, req.paymentMethod(), key, hash, req.customerName().trim(), req.customerPhone(),
+                req.paymentMethod().prepaid() ? OrderStatus.PENDING_PAYMENT : OrderStatus.NEW, req.paymentMethod(), key, hash, req.customerName().trim(), req.customerPhone(),
                 req.customerEmail(), json.writeValueAsString(req.shippingAddress()), req.note());
 
         // Giữ kho theo thứ tự variant_id tăng dần để tránh deadlock giữa các đơn nhiều dòng
@@ -150,7 +165,7 @@ public class OrderService {
         if (req.cartId() != null) carts.clear(req.cartId());
         // Lưu vào event_publication cùng transaction; listener (n8n, báo cáo...) chạy sau khi commit
         events.publishEvent(new OrderEvents.OrderPlaced(order.getCode(), order.getCustomerName(), order.getCustomerPhone(),
-                order.getTotal(), order.getCouponCode(), order.getItems().stream()
+                order.getTotal(), order.getCouponCode(), order.getPaymentMethod(), order.getItems().stream()
                 .map(i -> new OrderEvents.Line(i.getSkuSnapshot(), i.getProductNameSnapshot(), i.getQty(), i.getUnitPrice())).toList()));
         return toView(order);
     }
@@ -199,15 +214,79 @@ public class OrderService {
 
     // ---------- Thanh toán online (module payment gọi vào) ----------
 
-    /** Thông tin tối thiểu để tạo phiên thanh toán: id số (PayOS cần orderCode dạng số), mã đơn, số tiền. */
-    public record PaymentTarget(long id, String code, long amount) {}
+    /** Thông tin để tạo phiên thanh toán: id số (PayOS cần orderCode dạng số), mã đơn, số tiền, phương thức. */
+    public record PaymentTarget(long id, String code, long amount, PaymentMethod method, OrderStatus status,
+                                PaymentStatus paymentStatus, String provider, String ref, Instant createdAt) {}
 
-    @Transactional(readOnly = true)
-    public PaymentTarget paymentTarget(String code, String phone) {
-        Order o = findOwned(code, phone);
+    private static PaymentTarget target(Order o) {
+        return new PaymentTarget(o.getId(), o.getCode(), o.getTotal(), o.getPaymentMethod(), o.getStatus(),
+                o.getPaymentStatus(), o.getPaymentProvider(), o.getPaymentRef(), o.getCreatedAt());
+    }
+
+    /**
+     * Đơn sắp thanh toán (khách là chủ đơn hoặc đưa đúng SĐT). method != null: khách đổi sang phương thức trả trước
+     * khác (lần trước hủy/lỗi). Đơn COD đã đặt thì không chuyển sang trả trước được (đơn đã ở luồng gọi xác nhận).
+     */
+    @Transactional
+    public PaymentTarget paymentTarget(String code, String phone, PaymentMethod method) {
+        Order found = findOwned(code, phone);
+        Order o = orders.lockByCode(found.getCode()).orElseThrow();
         if (o.getStatus() == OrderStatus.CANCELLED) throw ApiException.conflict("Đơn " + o.getCode() + " đã hủy");
         if (o.getPaymentStatus() != PaymentStatus.UNPAID) throw ApiException.conflict("Đơn " + o.getCode() + " đã thanh toán");
-        return new PaymentTarget(o.getId(), o.getCode(), o.getTotal());
+        if (o.getStatus() != OrderStatus.PENDING_PAYMENT) {
+            throw ApiException.conflict("Đơn " + o.getCode() + " thanh toán khi nhận hàng (COD), không cần thanh toán online");
+        }
+        if (method != null && method != o.getPaymentMethod()) {
+            if (!method.prepaid() || !paymentEnabled(method)) throw ApiException.unprocessable("Không đổi sang " + method + " được");
+            history(o.getId(), o.getStatus(), o.getStatus(), "Khách đổi thanh toán " + o.getPaymentMethod() + " -> " + method,
+                    CurrentUser.subject().orElse("guest"));
+            o.changePaymentMethod(method);
+        }
+        return target(o);
+    }
+
+    /** Trạng thái thanh toán cho trang kết quả (khách là chủ đơn hoặc đưa đúng SĐT). */
+    @Transactional(readOnly = true)
+    public PaymentTarget paymentState(String code, String phone) {
+        return target(findOwned(code, phone));
+    }
+
+    /** Module payment đọc đơn theo mã sau khi ĐÃ kiểm chữ ký callback (không cần SĐT). */
+    @Transactional(readOnly = true)
+    public Optional<PaymentTarget> paymentStateByCode(String code) {
+        return orders.findByCode(code).map(OrderService::target);
+    }
+
+    /** Ghi lại lần tạo phiên thanh toán (cổng + mã giao dịch phía shop) để sau còn tra cứu được. */
+    @Transactional
+    public void recordPaymentAttempt(String code, String provider, String ref) {
+        orders.lockByCode(code).ifPresent(o -> o.paymentAttempt(provider, ref));
+    }
+
+    /**
+     * Cổng báo thanh toán không thành (khách hủy, hết hạn, lỗi). Chỉ ghi lịch sử + phát sự kiện 1 lần cho mỗi mã
+     * giao dịch (khách F5 trang kết quả không bắn lại sang n8n). Đơn vẫn PENDING_PAYMENT để khách thử lại.
+     */
+    @Transactional
+    public void paymentFailed(String code, String provider, String ref, String reason) {
+        Order o = orders.lockByCode(code).orElse(null);
+        if (o == null || o.getPaymentStatus() != PaymentStatus.UNPAID || o.getStatus() != OrderStatus.PENDING_PAYMENT) return;
+        String note = "Thanh toán " + provider + " không thành" + (ref == null ? "" : " (" + ref + ")") + (reason == null ? "" : ": " + reason);
+        boolean seen = jdbc.sql("SELECT EXISTS(SELECT 1 FROM order_status_history WHERE order_id = :o AND note = :n)")
+                .param("o", o.getId()).param("n", note).query(Boolean.class).single();
+        if (seen) return;
+        history(o.getId(), o.getStatus(), o.getStatus(), note, provider);
+        events.publishEvent(new OrderEvents.OrderPaymentFailed(o.getCode(), provider, reason));
+    }
+
+    /** Admin đối chiếu sao kê, xác nhận đã nhận chuyển khoản (VietQR không qua cổng tự đối soát). */
+    @Transactional
+    public OrderView adminMarkPaid(String code, String actor) {
+        Order o = orders.lockByCode(code).orElseThrow(() -> ApiException.notFound("Đơn " + code));
+        if (o.getPaymentMethod() == PaymentMethod.COD) throw ApiException.conflict("Đơn COD tự chuyển sang đã thanh toán khi giao xong");
+        if (o.getPaymentStatus() == PaymentStatus.PAID) throw ApiException.conflict("Đơn " + code + " đã thanh toán");
+        markPaid(code, o.getTotal(), "admin", "xác nhận bởi " + actor);
+        return toView(o);
     }
 
     @Transactional(readOnly = true)
@@ -308,10 +387,13 @@ public class OrderService {
         return toView(o);
     }
 
-    /** Dùng bởi job tự hủy đơn chờ thanh toán quá hạn. */
+    /**
+     * Dùng bởi job tự hủy đơn chờ thanh toán quá hạn. Chuyển khoản đối soát tay cho hạn dài hơn (bankBefore):
+     * khách cần thời gian mở app ngân hàng, shop cần thời gian đối chiếu sao kê.
+     */
     @Transactional(readOnly = true)
-    public List<String> expiredPendingPayment(Instant before) {
-        return orders.findCodesByStatusBefore(OrderStatus.PENDING_PAYMENT, before);
+    public List<String> expiredPendingPayment(Instant before, Instant bankBefore) {
+        return orders.findExpiredPendingPayment(before, bankBefore);
     }
 
     private void history(Long orderId, OrderStatus from, OrderStatus to, String note, String actor) {

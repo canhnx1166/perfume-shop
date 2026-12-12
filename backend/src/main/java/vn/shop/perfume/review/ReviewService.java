@@ -3,19 +3,29 @@ package vn.shop.perfume.review;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
 import java.util.*;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.shop.perfume.shared.ApiException;
+import vn.shop.perfume.shared.CacheNames;
 import vn.shop.perfume.shared.CurrentUser;
 import vn.shop.perfume.shared.PageResponse;
 
-/** Đánh giá chỉ dành cho khách đã nhận hàng (đơn DELIVERED) có sản phẩm đó. Mỗi khách 1 đánh giá / sản phẩm. */
+/**
+ * Đánh giá chỉ dành cho khách đã nhận hàng (đơn DELIVERED) có sản phẩm đó.
+ * Khách có tài khoản: 1 đánh giá / sản phẩm. Khách vãng lai: đánh giá từ trang tra cứu đơn (mã đơn + SĐT),
+ * 1 đánh giá / sản phẩm / đơn. Đánh giá hiện ngay; admin ẩn đánh giá vi phạm ở /admin/danh-gia.
+ */
 @Service
 public class ReviewService {
+    private static final String LABEL =
+            "CASE v.type WHEN 'DECANT' THEN 'Chiết ' WHEN 'TESTER' THEN 'Tester ' ELSE '' END || v.volume_ml || 'ml'";
     private final JdbcClient jdbc;
+    private final CacheManager caches;
 
-    ReviewService(JdbcClient jdbc) { this.jdbc = jdbc; }
+    ReviewService(JdbcClient jdbc, CacheManager caches) { this.jdbc = jdbc; this.caches = caches; }
 
     public record ReviewRequest(@Min(1) @Max(5) int rating, @Size(max = 2000) String content) {}
     public record ReviewView(long id, String author, int rating, String content, String variantLabel, Instant createdAt) {}
@@ -31,8 +41,8 @@ public class ReviewService {
         if (rating != null) count = count.param("rating", rating);
         long total = count.query(Long.class).single();
         var q = jdbc.sql("""
-                SELECT r.id, u.full_name, r.rating, r.content, r.variant_label, r.created_at
-                FROM reviews r JOIN users u ON u.id = r.user_id
+                SELECT r.id, COALESCE(u.full_name, r.author_name), r.rating, r.content, r.variant_label, r.created_at
+                FROM reviews r LEFT JOIN users u ON u.id = r.user_id
                 WHERE r.product_id = :p AND r.approved""" + filter + " ORDER BY r.created_at DESC LIMIT :l OFFSET :o")
                 .param("p", pid).param("l", sz).param("o", (long) Math.max(page, 0) * sz);
         if (rating != null) q = q.param("rating", rating);
@@ -77,19 +87,112 @@ public class ReviewService {
                 """).param("p", pid).param("u", uid).param("o", order.get("order_id")).param("r", r.rating())
                 .param("c", r.content() == null ? null : r.content().trim()).param("v", order.get("label"))
                 .query(Long.class).single();
+        evictProduct(slug);
+        return view(id);
+    }
+
+    private ReviewView view(long id) {
         return jdbc.sql("""
-                SELECT r.id, u.full_name, r.rating, r.content, r.variant_label, r.created_at
-                FROM reviews r JOIN users u ON u.id = r.user_id WHERE r.id = :id
+                SELECT r.id, COALESCE(u.full_name, r.author_name), r.rating, r.content, r.variant_label, r.created_at
+                FROM reviews r LEFT JOIN users u ON u.id = r.user_id WHERE r.id = :id
                 """).param("id", id).query((rs, i) -> new ReviewView(rs.getLong(1), maskName(rs.getString(2)), rs.getInt(3),
                 rs.getString(4), rs.getString(5), rs.getTimestamp(6).toInstant())).single();
+    }
+
+    // ======================= Sản phẩm chờ đánh giá =======================
+
+    /** Sản phẩm trong đơn đã giao, kèm cờ đã đánh giá chưa (trang "Đơn mua" / tra cứu đơn hiện nút Đánh giá). */
+    public record Reviewable(String orderCode, String productSlug, String brandSlug, String productName, String variantLabel,
+                             boolean reviewed) {}
+
+    /** Khách có tài khoản: mọi sản phẩm đã nhận (mỗi sản phẩm 1 dòng, theo đơn gần nhất). */
+    @Transactional(readOnly = true)
+    public List<Reviewable> myReviewables() {
+        long uid = CurrentUser.id().orElseThrow(() -> ApiException.unauthorized("Cần đăng nhập"));
+        return jdbc.sql("""
+                SELECT DISTINCT ON (p.id) o.code, p.slug, b.slug, p.name, %s,
+                       EXISTS(SELECT 1 FROM reviews r WHERE r.product_id = p.id AND r.user_id = :u)
+                FROM orders o JOIN order_items oi ON oi.order_id = o.id JOIN product_variants v ON v.id = oi.variant_id
+                JOIN products p ON p.id = v.product_id JOIN brands b ON b.id = p.brand_id
+                WHERE o.user_id = :u AND o.status = 'DELIVERED'
+                ORDER BY p.id, o.created_at DESC
+                """.formatted(LABEL)).param("u", uid).query(ReviewService::reviewable).list();
+    }
+
+    // ======================= Khách vãng lai: đánh giá qua mã đơn + SĐT =======================
+
+    public record GuestReviewRequest(@NotBlank String phone, @NotBlank String productSlug,
+                                     @Min(1) @Max(5) int rating, @Size(max = 2000) String content) {}
+
+    /** Sản phẩm của đơn đã giao (khớp SĐT đặt hàng), kèm cờ đã đánh giá chưa. */
+    @Transactional(readOnly = true)
+    public List<Reviewable> orderReviewables(String code, String phone) {
+        long orderId = deliveredOrderOf(code, phone);
+        return jdbc.sql("""
+                SELECT DISTINCT ON (p.id) o.code, p.slug, b.slug, p.name, %s,
+                       EXISTS(SELECT 1 FROM reviews r WHERE r.product_id = p.id
+                              AND (r.order_id = o.id OR (o.user_id IS NOT NULL AND r.user_id = o.user_id)))
+                FROM orders o JOIN order_items oi ON oi.order_id = o.id JOIN product_variants v ON v.id = oi.variant_id
+                JOIN products p ON p.id = v.product_id JOIN brands b ON b.id = p.brand_id
+                WHERE o.id = :o ORDER BY p.id
+                """.formatted(LABEL)).param("o", orderId).query(ReviewService::reviewable).list();
+    }
+
+    @Transactional
+    public ReviewView createForOrder(String code, GuestReviewRequest r) {
+        long orderId = deliveredOrderOf(code, r.phone());
+        long pid = productId(r.productSlug());
+        Map<String, Object> row = jdbc.sql("""
+                SELECT o.user_id, o.customer_name, %s AS label
+                FROM orders o JOIN order_items oi ON oi.order_id = o.id JOIN product_variants v ON v.id = oi.variant_id
+                WHERE o.id = :o AND v.product_id = :p LIMIT 1
+                """.formatted(LABEL)).param("o", orderId).param("p", pid).query().listOfRows().stream().findFirst()
+                .orElseThrow(() -> ApiException.unprocessable("Đơn " + code + " không có sản phẩm này"));
+        Long userId = row.get("user_id") == null ? null : ((Number) row.get("user_id")).longValue();
+        boolean dup = userId != null ? alreadyReviewed(pid, userId)
+                : jdbc.sql("SELECT EXISTS(SELECT 1 FROM reviews WHERE product_id = :p AND order_id = :o)")
+                        .param("p", pid).param("o", orderId).query(Boolean.class).single();
+        if (dup) throw ApiException.conflict("Sản phẩm này đã được đánh giá");
+        // Đơn của khách có tài khoản: gắn vào tài khoản (giữ quy tắc 1 đánh giá / sản phẩm / tài khoản)
+        long id = jdbc.sql("""
+                INSERT INTO reviews(product_id, user_id, order_id, rating, content, variant_label, author_name)
+                VALUES (:p, :u, :o, :r, :c, :v, :a) RETURNING id
+                """).param("p", pid).param("u", userId).param("o", orderId).param("r", r.rating())
+                .param("c", r.content() == null || r.content().isBlank() ? null : r.content().trim())
+                .param("v", row.get("label")).param("a", row.get("customer_name"))
+                .query(Long.class).single();
+        evictProduct(r.productSlug());
+        return view(id);
+    }
+
+    /** Đơn đã giao khớp mã + SĐT; sai thì 404 (không lộ đơn tồn tại). */
+    private long deliveredOrderOf(String code, String phone) {
+        Map<String, Object> o = jdbc.sql("""
+                SELECT id, status FROM orders
+                WHERE code = upper(:c) AND normalize_phone(customer_phone) = normalize_phone(:ph)
+                """).param("c", code).param("ph", phone == null ? "" : phone).query().listOfRows().stream().findFirst()
+                .orElseThrow(() -> ApiException.notFound("Đơn " + code));
+        if (!"DELIVERED".equals(o.get("status"))) throw ApiException.unprocessable("Chỉ đánh giá được khi đơn đã giao");
+        return ((Number) o.get("id")).longValue();
+    }
+
+    private static Reviewable reviewable(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
+        return new Reviewable(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getBoolean(6));
+    }
+
+    /** Số sao / số đánh giá ở đầu trang sản phẩm nằm trong cache chi tiết sản phẩm: xóa để hiện ngay. */
+    private void evictProduct(String slug) {
+        Cache c = caches.getCache(CacheNames.PRODUCT_DETAIL);
+        if (c != null) c.evict(slug);
     }
 
     /** Admin ẩn/hiện đánh giá vi phạm. */
     @Transactional
     public void setApproved(long id, boolean approved) {
-        if (jdbc.sql("UPDATE reviews SET approved = :a WHERE id = :id").param("a", approved).param("id", id).update() != 1) {
-            throw ApiException.notFound("Đánh giá " + id);
-        }
+        String slug = jdbc.sql("UPDATE reviews r SET approved = :a FROM products p WHERE p.id = r.product_id AND r.id = :id RETURNING p.slug")
+                .param("a", approved).param("id", id).query(String.class).optional()
+                .orElseThrow(() -> ApiException.notFound("Đánh giá " + id));
+        evictProduct(slug);
     }
 
     public record AdminReviewView(long id, String productName, String author, int rating, String content,
@@ -98,8 +201,8 @@ public class ReviewService {
     @Transactional(readOnly = true)
     public List<AdminReviewView> adminList() {
         return jdbc.sql("""
-                SELECT r.id, p.name, u.full_name, r.rating, r.content, r.approved, r.created_at
-                FROM reviews r JOIN products p ON p.id = r.product_id JOIN users u ON u.id = r.user_id
+                SELECT r.id, p.name, COALESCE(u.full_name, r.author_name), r.rating, r.content, r.approved, r.created_at
+                FROM reviews r JOIN products p ON p.id = r.product_id LEFT JOIN users u ON u.id = r.user_id
                 ORDER BY r.created_at DESC LIMIT 200
                 """).query((rs, i) -> new AdminReviewView(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getInt(4),
                 rs.getString(5), rs.getBoolean(6), rs.getTimestamp(7).toInstant())).list();

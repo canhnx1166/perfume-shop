@@ -13,6 +13,8 @@ import java.util.stream.Collectors;
 /**
  * VNPay 2.1.0: không gọi HTTP, chỉ dựng URL thanh toán có chữ ký HMAC-SHA512.
  * Callback (Return URL + IPN) gửi lại tham số vnp_* kèm vnp_SecureHash để kiểm.
+ * vnp_TxnRef = mã đơn + "-" + hậu tố thời gian: VNPay không nhận trùng TxnRef, mà khách có thể thanh toán lại.
+ * Thanh toán thẻ: vnp_BankCode=INTCARD mở thẳng form thẻ quốc tế (Visa/Master/JCB).
  */
 class VnPayGateway implements PaymentGateway {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
@@ -26,13 +28,15 @@ class VnPayGateway implements PaymentGateway {
     @Override
     public Checkout createCheckout(CheckoutRequest r) {
         ZonedDateTime now = ZonedDateTime.now(VN);
+        String txnRef = r.orderCode() + "-" + now.format(DateTimeFormatter.ofPattern("HHmmss"));
         Map<String, String> p = new TreeMap<>();
         p.put("vnp_Version", "2.1.0");
         p.put("vnp_Command", "pay");
         p.put("vnp_TmnCode", cfg.tmnCode());
         p.put("vnp_Amount", String.valueOf(r.amount() * 100));
         p.put("vnp_CurrCode", "VND");
-        p.put("vnp_TxnRef", r.orderCode());
+        p.put("vnp_TxnRef", txnRef);
+        if (r.card()) p.put("vnp_BankCode", "INTCARD");
         p.put("vnp_OrderInfo", "Thanh toan don " + r.orderCode());
         p.put("vnp_OrderType", "other");
         p.put("vnp_Locale", "vn");
@@ -41,7 +45,7 @@ class VnPayGateway implements PaymentGateway {
         p.put("vnp_CreateDate", TS.format(now));
         p.put("vnp_ExpireDate", TS.format(now.plusMinutes(15)));
         String query = canonical(p);
-        return new Checkout(name(), cfg.payUrl() + "?" + query + "&vnp_SecureHash=" + Signatures.hmacSha512(cfg.hashSecret(), query));
+        return new Checkout(name(), cfg.payUrl() + "?" + query + "&vnp_SecureHash=" + Signatures.hmacSha512(cfg.hashSecret(), query), txnRef);
     }
 
     /** Kiểm chữ ký tham số VNPay trả về; empty nếu chữ ký sai. */
@@ -53,7 +57,7 @@ class VnPayGateway implements PaymentGateway {
         if (!Signatures.equalsHex(Signatures.hmacSha512(cfg.hashSecret(), canonical(p)), hash)) return Optional.empty();
         boolean ok = "00".equals(p.get("vnp_ResponseCode")) && "00".equals(p.getOrDefault("vnp_TransactionStatus", "00"));
         long amount = Long.parseLong(p.getOrDefault("vnp_Amount", "0")) / 100;
-        return Optional.of(new Confirmation(p.get("vnp_TxnRef"), null, amount, ok, p.get("vnp_TransactionNo")));
+        return Optional.of(new Confirmation(PaymentGateway.orderCodeOf(p.get("vnp_TxnRef"), '-'), null, amount, ok, p.get("vnp_TransactionNo")));
     }
 
     /** Cách ký của VNPay: sắp theo tên, key=URLEncode(value) nối bằng &. */

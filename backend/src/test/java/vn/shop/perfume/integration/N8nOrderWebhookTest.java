@@ -24,7 +24,7 @@ import vn.shop.perfume.order.OrderEvents.OrderPlaced;
 /** n8n webhook: gửi đúng JSON; lỗi 5xx thì thử lại rồi ném lỗi (để Event Publication Registry gửi lại sau). */
 class N8nOrderWebhookTest {
     static final String URL = "http://n8n.local/webhook/orders";
-    final OrderPlaced event = new OrderPlaced("PS1", "An", "0912345678", 450000, null, List.of(new Line("SKU1", "Nước hoa", 1, 450000)));
+    final OrderPlaced event = new OrderPlaced("PS1", "An", "0912345678", 450000, null, vn.shop.perfume.order.PaymentMethod.COD, List.of(new Line("SKU1", "Nước hoa", 1, 450000)));
 
     RetryRegistry retries() {
         return RetryRegistry.of(RetryConfig.custom().maxAttempts(3).waitDuration(Duration.ofMillis(1)).build());

@@ -207,6 +207,29 @@
               },
               "renameOutput": true,
               "outputKey": "Sắp hết hàng"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "rorder.payment_failed",
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "order.payment_failed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Thanh toán lỗi"
             }
           ]
         },
@@ -235,7 +258,7 @@
               "id": "a62",
               "name": "message",
               "type": "string",
-              "value": "=🛒 Đơn mới {{ $json.body.data.code }}\nKhách: {{ $json.body.data.customerName }} - {{ $json.body.data.customerPhone }}\nHàng: {{ ($json.body.data.items || []).map(i => i.qty + ' x ' + i.name).join(', ') }}\nTổng: {{ Number($json.body.data.total).toLocaleString('vi-VN') }} đ{{ $json.body.data.couponCode ? '\\nMã giảm giá: ' + $json.body.data.couponCode : '' }}"
+              "value": "=🛒 Đơn mới {{ $json.body.data.code }}\nThanh toán: {{ $json.body.data.paymentMethod || 'COD' }}\nKhách: {{ $json.body.data.customerName }} - {{ $json.body.data.customerPhone }}\nHàng: {{ ($json.body.data.items || []).map(i => i.qty + ' x ' + i.name).join(', ') }}\nTổng: {{ Number($json.body.data.total).toLocaleString('vi-VN') }} đ{{ $json.body.data.couponCode ? '\\nMã giảm giá: ' + $json.body.data.couponCode : '' }}"
             }
           ]
         },
@@ -338,6 +361,37 @@
       "notesInFlow": true
     },
     {
+      "id": "1d1b8a4e-0011-4c1a-9a00-000000000011",
+      "name": "Tin thanh toán lỗi",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        600
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a111",
+              "name": "subject",
+              "type": "string",
+              "value": "=[Shop] Đơn {{ $json.body.data.code }} thanh toán chưa thành"
+            },
+            {
+              "id": "a112",
+              "name": "message",
+              "type": "string",
+              "value": "=⚠️ Đơn {{ $json.body.data.code }}: thanh toán qua {{ $json.body.data.provider }} chưa thành ({{ $json.body.data.reason }}). Khách có thể thanh toán lại; nên gọi hỗ trợ nếu đơn sắp quá hạn."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Soạn tiêu đề + nội dung",
+      "notesInFlow": true
+    },
+    {
       "id": "1d1b8a4e-0010-4c1a-9a00-000000000010",
       "name": "Gửi thông báo",
       "type": "n8n-nodes-base.executeWorkflow",
@@ -427,6 +481,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Tin thanh toán lỗi",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -464,6 +525,17 @@
       ]
     },
     "Tin sắp hết hàng": {
+      "main": [
+        [
+          {
+            "node": "Gửi thông báo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tin thanh toán lỗi": {
       "main": [
         [
           {

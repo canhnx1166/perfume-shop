@@ -32,6 +32,11 @@ interface OrderRepository extends JpaRepository<Order, Long> {
             """)
     Page<Order> adminSearch(OrderStatus status, String q, Pageable pageable);
 
-    @Query("select o.code from Order o where o.status = :status and o.createdAt < :before")
-    List<String> findCodesByStatusBefore(OrderStatus status, Instant before);
+    @Query("""
+            select o.code from Order o where o.status = vn.shop.perfume.order.OrderStatus.PENDING_PAYMENT
+            and o.paymentStatus = vn.shop.perfume.order.PaymentStatus.UNPAID
+            and ((o.paymentMethod <> vn.shop.perfume.order.PaymentMethod.BANK_TRANSFER and o.createdAt < :before)
+                 or (o.paymentMethod = vn.shop.perfume.order.PaymentMethod.BANK_TRANSFER and o.createdAt < :bankBefore))
+            """)
+    List<String> findExpiredPendingPayment(Instant before, Instant bankBefore);
 }

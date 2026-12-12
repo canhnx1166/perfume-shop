@@ -36,6 +36,22 @@ class ReviewController {
         return svc.create(slug, r);
     }
 
+    @GetMapping("/me/reviewables") @SecurityRequirement(name = "bearer")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Sản phẩm trong đơn đã giao của tôi, kèm cờ đã đánh giá chưa")
+    List<ReviewService.Reviewable> myReviewables() { return svc.myReviewables(); }
+
+    @GetMapping("/orders/{code}/reviewables")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Khách vãng lai: sản phẩm của đơn đã giao (cần ?phone= khớp SĐT đặt hàng)")
+    List<ReviewService.Reviewable> orderReviewables(@PathVariable String code, @RequestParam String phone) {
+        return svc.orderReviewables(code, phone);
+    }
+
+    @PostMapping("/orders/{code}/reviews") @ResponseStatus(HttpStatus.CREATED)
+    @io.swagger.v3.oas.annotations.Operation(summary = "Khách vãng lai đánh giá sản phẩm của đơn đã giao (xác thực bằng SĐT đặt hàng)")
+    ReviewService.ReviewView createForOrder(@PathVariable String code, @Valid @RequestBody ReviewService.GuestReviewRequest r) {
+        return svc.createForOrder(code, r);
+    }
+
     @GetMapping("/admin/reviews") @PreAuthorize("hasAnyRole('ADMIN','STAFF')") @SecurityRequirement(name = "bearer")
     List<ReviewService.AdminReviewView> adminList() { return svc.adminList(); }
 

@@ -19,6 +19,7 @@ import org.springframework.web.client.RestClient;
 import vn.shop.perfume.inventory.LowStockDetected;
 import vn.shop.perfume.order.OrderEvents.OrderCancelled;
 import vn.shop.perfume.order.OrderEvents.OrderPaid;
+import vn.shop.perfume.order.OrderEvents.OrderPaymentFailed;
 import vn.shop.perfume.order.OrderEvents.OrderPlaced;
 
 /**
@@ -64,6 +65,9 @@ class N8nOrderWebhook {
 
     @ApplicationModuleListener
     void on(OrderPaid e) { send("order.paid", e.code(), e); }
+
+    @ApplicationModuleListener
+    void on(OrderPaymentFailed e) { send("order.payment_failed", e.code(), e); }
 
     @ApplicationModuleListener
     void on(OrderCancelled e) { send("order.cancelled", e.code(), e); }

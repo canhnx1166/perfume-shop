@@ -11,6 +11,7 @@ import SearchPage from "@/pages/shop/SearchPage";
 // Trang ít vào hơn tách thành chunk riêng, tải khi cần
 const CartPage = lazy(() => import("@/pages/shop/CartPage"));
 const CheckoutPage = lazy(() => import("@/pages/shop/CheckoutPage"));
+const PaymentResultPage = lazy(() => import("@/pages/shop/PaymentResultPage"));
 const LoginPage = lazy(() => import("@/pages/shop/LoginPage"));
 const RegisterPage = lazy(() => import("@/pages/shop/RegisterPage"));
 const OrderLookupPage = lazy(() => import("@/pages/shop/OrderLookupPage"));
@@ -46,6 +47,7 @@ export default function App() {
           <Route path="tim-kiem" element={<SearchPage />} />
           <Route path="gio-hang" element={<CartPage />} />
           <Route path="thanh-toan" element={<CheckoutPage />} />
+          <Route path="thanh-toan/ket-qua" element={<PaymentResultPage />} />
           <Route path="dang-nhap" element={<LoginPage />} />
           <Route path="dang-ky" element={<RegisterPage />} />
           <Route path="don-hang" element={<OrderLookupPage />} />

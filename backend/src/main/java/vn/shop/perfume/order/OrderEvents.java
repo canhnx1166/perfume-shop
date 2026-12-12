@@ -13,14 +13,18 @@ public final class OrderEvents {
     public record Line(String sku, String name, int qty, long unitPrice) {}
 
     /** Khách vừa đặt đơn thành công. */
-    public record OrderPlaced(String code, String customerName, String customerPhone, long total, String couponCode, List<Line> items) {}
+    public record OrderPlaced(String code, String customerName, String customerPhone, long total, String couponCode,
+                              PaymentMethod paymentMethod, List<Line> items) {}
 
     /** Đơn bị hủy (khách, nhân viên hoặc job quá hạn thanh toán). */
     public record OrderCancelled(String code, String reason, String by) {}
 
-    /** Đơn đổi trạng thái (xác nhận, giao, đã giao...). */
-    /** Cổng thanh toán online xác nhận đã nhận tiền. */
+    /** Cổng thanh toán online (hoặc admin, với chuyển khoản đối soát tay) xác nhận đã nhận tiền. */
     public record OrderPaid(String code, long amount, String provider, String providerRef) {}
 
+    /** Khách quay về từ cổng nhưng thanh toán không thành (hủy, hết hạn, lỗi): để n8n nhắc khách / shop gọi lại. */
+    public record OrderPaymentFailed(String code, String provider, String reason) {}
+
+    /** Đơn đổi trạng thái (xác nhận, giao, đã giao...). */
     public record OrderStatusChanged(String code, OrderStatus from, OrderStatus to) {}
 }
