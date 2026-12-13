@@ -129,6 +129,7 @@ app:
       - { name: review-comment, method: POST, path: "/api/v1/reviews/*/comments", capacity: 10, period: 10m, uri: "/api/v1/reviews/{id}/comments" }
       - { name: guest-review, method: POST, path: "/api/v1/orders/*/reviews", capacity: 10, period: 10m, uri: "/api/v1/orders/{code}/reviews" }
       - { name: review-image, method: POST, path: /api/v1/reviews/images, capacity: 20, period: 10m }
+      - { name: track, method: POST, path: /api/v1/track, capacity: 120, period: 1m }
   # Báo cáo: timeout mỗi truy vấn và số file Excel/PDF được xuất cùng lúc (vượt thì 503 + Retry-After)
   reports:
     query-timeout-seconds: ${REPORT_QUERY_TIMEOUT_SECONDS:15}

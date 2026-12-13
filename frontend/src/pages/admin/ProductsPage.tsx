@@ -1,5 +1,6 @@
 import Link from "@/components/Link";
 import { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router";
 import { api } from "@/lib/auth";
 import { formatVnd, type Page } from "@/lib/api";
 import Icon from "@/components/Icon";
@@ -30,6 +31,9 @@ export default function AdminProducts() {
     api<Page<AdminProduct>>(`/admin/products?${params}`).then(setPage).catch(() => {});
   }, [p, query, status]);
   useEffect(load, [load]);
+  // ô tìm kiếm trên thanh trên cùng: /admin/san-pham?q=...
+  const { search } = useLocation();
+  useEffect(() => { const k = new URLSearchParams(search).get("q"); if (k !== null) { setQ(k); setQuery(k); setP(0); } }, [search]);
 
   async function remove(x: AdminProduct) {
     if (!confirm(`Xóa hẳn sản phẩm "${x.brand.name} ${x.name}"? Thao tác này không hoàn tác được.`)) return;

@@ -339,7 +339,7 @@ class ShopApiIntegrationTest extends AbstractIntegrationTest {
         assertThat(get("/api/v1/products?flashSale=true").body().get("totalElements").asLong()).isGreaterThanOrEqualTo(1);
         assertThat(get("/api/v1/products?sort=best_selling&category=nuoc-hoa-nam").status()).isEqualTo(200);
         assertThat(get("/api/v1/products/dior-sauvage-edp/related").status()).isEqualTo(200);
-        for (String path : List.of("/api/v1/admin/dashboard/summary", "/api/v1/admin/reports/daily", "/api/v1/admin/reports/top-products",
+        for (String path : List.of("/api/v1/admin/dashboard/summary", "/api/v1/admin/dashboard/overview", "/api/v1/admin/dashboard/overview?days=90", "/api/v1/admin/reports/daily", "/api/v1/admin/reports/top-products",
                 "/api/v1/admin/orders/counts", "/api/v1/admin/coupons", "/api/v1/admin/flash-sales", "/api/v1/admin/reviews",
                 "/api/v1/admin/products?q=dior", "/api/v1/admin/orders?q=09",
                 "/api/v1/admin/products", "/api/v1/admin/products?status=PUBLISHED", "/api/v1/admin/orders", "/api/v1/admin/orders?status=NEW")) {
@@ -350,6 +350,38 @@ class ShopApiIntegrationTest extends AbstractIntegrationTest {
         assertThat(fs.status()).isEqualTo(201);
         Res cp = call("POST", "/api/v1/admin/coupons", Map.of("code", "T" + Long.toString(System.nanoTime(), 36).toUpperCase(), "type", "FIXED", "value", 20000), admin());
         assertThat(cp.status()).isEqualTo(201);
+    }
+
+    @Test
+    void trackingFeedsDashboardOverview() throws Exception {
+        String vid = UUID.randomUUID().toString();
+        assertThat(call("POST", "/api/v1/track", Map.of("visitorId", vid, "type", "SESSION_START", "path", "/",
+                "referrer", "https://www.google.com.vn/search?q=nuoc+hoa"), Map.of()).status()).isEqualTo(204);
+        for (String type : List.of("PAGE_VIEW", "PRODUCT_VIEW", "ADD_TO_CART", "BEGIN_CHECKOUT")) {
+            assertThat(call("POST", "/api/v1/track", Map.of("visitorId", vid, "type", type, "path", "/nuoc-hoa/dior/dior-sauvage-edp",
+                    "productSlug", "dior-sauvage-edp"), Map.of()).status()).as(type).isEqualTo(204);
+        }
+        assertThat(call("POST", "/api/v1/track", Map.of("visitorId", vid, "type", "DROP_TABLE"), Map.of()).status()).isEqualTo(400);
+        assertThat(call("POST", "/api/v1/track", Map.of("visitorId", "<script>", "type", "PAGE_VIEW"), Map.of()).status()).isEqualTo(400);
+        assertThat(get("/api/v1/admin/dashboard/overview").status()).isEqualTo(401);
+
+        Res o = call("GET", "/api/v1/admin/dashboard/overview?days=7", null, admin());
+        assertThat(o.status()).isEqualTo(200);
+        assertThat(o.body().get("days").asInt()).isEqualTo(7);
+        assertThat(o.body().get("visitors").get("current").asLong()).isGreaterThanOrEqualTo(1);
+        assertThat(o.body().get("trackingSince").isNull()).isFalse();
+        assertThat(o.body().get("funnel").get("productViews").asLong()).isGreaterThanOrEqualTo(1);
+        assertThat(o.body().get("funnel").get("checkout").asLong()).isGreaterThanOrEqualTo(1);
+        boolean search = false;
+        for (JsonNode n : o.body().get("sources")) search |= n.get("name").asString().equals("SEARCH");
+        assertThat(search).isTrue();
+
+        String month = java.time.YearMonth.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toString();
+        Res t = call("PUT", "/api/v1/admin/dashboard/target", Map.of("month", month, "amount", 5_000_000), admin());
+        assertThat(t.status()).isEqualTo(200);
+        assertThat(t.body().get("target").asLong()).isEqualTo(5_000_000);
+        assertThat(call("PUT", "/api/v1/admin/dashboard/target", Map.of("month", "12-2026", "amount", 1), admin()).status()).isEqualTo(400);
+        assertThat(call("GET", "/api/v1/admin/dashboard/overview", null, admin()).body().get("monthly").get("target").asLong()).isEqualTo(5_000_000);
     }
 
     @Test

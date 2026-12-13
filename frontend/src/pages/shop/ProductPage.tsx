@@ -16,6 +16,7 @@ import "@/styles/product.css";
 import { useApi } from "@/lib/useApi";
 import { compactNumber, formatVnd, GENDER_LABEL, SITE_URL, type Page, type ProductDetail, type ProductSummary, type PublicCoupon, type ShopInfo } from "@/lib/api";
 import NotFoundPage from "./NotFoundPage";
+import { track } from "@/lib/track";
 
 export default function ProductPage() {
   const { brand, slug } = useParams<{ brand: string; slug: string }>();
@@ -30,6 +31,8 @@ export default function ProductPage() {
   const [reviewCount, setReviewCount] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => { if (copied) { const t = setTimeout(() => setCopied(false), 2000); return () => clearTimeout(t); } }, [copied]);
+  // phễu chuyển đổi ở trang Tổng quan quản trị
+  useEffect(() => { if (p?.slug) track("PRODUCT_VIEW", { productSlug: p.slug }); }, [p?.slug]);
 
   if (r.loading) return <p className="muted">Đang tải…</p>;
   if (!p) {

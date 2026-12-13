@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router";
 import OrderCard, { type OrderView } from "@/components/OrderCard";
 import { api } from "@/lib/auth";
 import { STATUS_LABEL, type OrderStatus, type Page } from "@/lib/api";
@@ -22,7 +23,13 @@ export default function AdminOrders() {
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [err, setErr] = useState<string | null>(null);
 
-  useEffect(() => { const s = new URLSearchParams(location.search).get("status"); if (s) setTab(s as OrderStatus); }, []);
+  useEffect(() => {
+    const u = new URLSearchParams(location.search);
+    const s = u.get("status"); if (s) setTab(s as OrderStatus);
+  }, []);
+  // ô tìm kiếm trên thanh trên cùng: /admin/don-hang?q=...
+  const { search } = useLocation();
+  useEffect(() => { const k = new URLSearchParams(search).get("q"); if (k !== null) { setQ(k); setQuery(k); setP(0); } }, [search]);
   const load = useCallback(() => {
     const params = new URLSearchParams({ page: String(p), size: "10" });
     if (tab) params.set("status", tab);

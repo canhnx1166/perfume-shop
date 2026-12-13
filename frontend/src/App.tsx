@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Outlet, Route, Routes, useLocation } from "react-router";
 import { SeoDefaults } from "@/components/Seo";
+import { trackPageView } from "@/lib/track";
 import ShopChrome from "@/components/ShopChrome";
 import AccountLayout from "@/pages/shop/account/AccountLayout";
 import HomePage from "@/pages/shop/HomePage";
@@ -29,6 +30,8 @@ const loading = <p className="muted">Đang tải…</p>;
 function ScrollToTop() {
   const { pathname, search } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname, search]);
+  // Thống kê truy cập ẩn danh (trang quản trị không tính)
+  useEffect(() => { trackPageView(); }, [pathname]);
   return null;
 }
 

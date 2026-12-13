@@ -60,6 +60,8 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/orders/*/reviews").permitAll()
                 // ảnh đánh giá: service tự kiểm (đã đăng nhập, hoặc mã đơn + SĐT đơn đã giao)
                 .requestMatchers(HttpMethod.POST, "/api/v1/reviews/images").permitAll()
+                // thống kê truy cập ẩn danh cho trang Tổng quan (giới hạn tần suất ở RateLimitFilter)
+                .requestMatchers(HttpMethod.POST, "/api/v1/track").permitAll()
                 // báo cáo cho n8n: controller tự kiểm header X-Webhook-Secret
                 .requestMatchers(HttpMethod.GET, "/api/v1/integration/n8n/**").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "STAFF")

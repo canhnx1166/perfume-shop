@@ -18,11 +18,25 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "Dashboard (admin)")
 class DashboardController {
     private final DashboardService svc;
+    private final OverviewService overview;
     private final RevenueReportExporter exporter;
     private final ReportExportLimiter limiter;
 
-    DashboardController(DashboardService svc, RevenueReportExporter exporter, ReportExportLimiter limiter) {
-        this.svc = svc; this.exporter = exporter; this.limiter = limiter;
+    DashboardController(DashboardService svc, OverviewService overview, RevenueReportExporter exporter, ReportExportLimiter limiter) {
+        this.svc = svc; this.overview = overview; this.exporter = exporter; this.limiter = limiter;
+    }
+
+    /** KPI so với kỳ trước, mục tiêu tháng, danh mục, tỉnh/thành, phễu chuyển đổi, nguồn truy cập (N ngày gần nhất). */
+    @GetMapping("/dashboard/overview")
+    OverviewService.Overview overview(@RequestParam(defaultValue = "7") int days) { return overview.overview(days); }
+
+    record TargetRequest(@jakarta.validation.constraints.NotBlank String month, @jakarta.validation.constraints.Positive long amount) {}
+
+    /** Đặt mục tiêu doanh thu tháng (yyyy-MM). Chỉ ADMIN. */
+    @PutMapping("/dashboard/target")
+    @PreAuthorize("hasRole('ADMIN')")
+    OverviewService.Monthly setTarget(@jakarta.validation.Valid @RequestBody TargetRequest req) {
+        return overview.setTarget(req.month(), req.amount(), vn.shop.perfume.shared.CurrentUser.subject().orElse(null));
     }
 
     @GetMapping("/dashboard/summary")

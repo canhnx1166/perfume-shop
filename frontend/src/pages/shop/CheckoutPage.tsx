@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/auth";
 import { cartChanged, cartId } from "@/lib/cart";
+import { track } from "@/lib/track";
 import { useAuth } from "@/lib/useAuth";
 import { formatVnd, type PublicCoupon } from "@/lib/api";
 import { SAVED_COUPON_KEY } from "@/components/AddToCart";
@@ -55,6 +56,7 @@ export default function CheckoutPage() {
       .catch(() => setMethods([{ method: "COD", label: "Thanh toán khi nhận hàng (COD)", description: "" }]));
   }, []);
   useEffect(() => { refreshQuote(); idemKey.current = crypto.randomUUID(); }, [refreshQuote]);
+  useEffect(() => { track("BEGIN_CHECKOUT"); }, []); // phễu chuyển đổi ở trang Tổng quan quản trị
   useEffect(() => {
     if (!user) return;
     setForm((f) => ({ ...f, name: f.name || user.fullName, phone: f.phone || user.phone || "", email: f.email || user.email }));

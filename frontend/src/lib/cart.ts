@@ -1,4 +1,6 @@
 // Giỏ hàng: chỉ giữ cartId (UUID) trong localStorage, dữ liệu thật nằm ở API.
+import { track } from "./track";
+
 const KEY = "perfume_cart_id";
 
 export interface CartLine {
@@ -41,6 +43,7 @@ export async function addToCart(sku: string, qty: number): Promise<Cart> {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sku, qty }),
   }));
   changed();
+  track("ADD_TO_CART");
   return cart;
 }
 
