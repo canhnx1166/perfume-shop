@@ -1,12 +1,24 @@
 package vn.shop.perfume.review;
 
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.io.IOException;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -23,6 +35,7 @@ import vn.shop.perfume.shared.PageResponse;
  */
 @Service
 public class ReviewService {
+    /** Nhãn biến thể ("Chiết 10ml", "Tester 100ml", "50ml") tính trong SQL; bảng biến thể có alias v. */
     private static final String LABEL =
             "CASE v.type WHEN 'DECANT' THEN 'Chiết ' WHEN 'TESTER' THEN 'Tester ' ELSE '' END || v.volume_ml || 'ml'";
     static final int MAX_IMAGES = 5;
@@ -31,7 +44,11 @@ public class ReviewService {
     private final CacheManager caches;
     private final ImageStore images;
 
-    ReviewService(JdbcClient jdbc, CacheManager caches, ImageStore images) { this.jdbc = jdbc; this.caches = caches; this.images = images; }
+    ReviewService(JdbcClient jdbc, CacheManager caches, ImageStore images) {
+        this.jdbc = jdbc;
+        this.caches = caches;
+        this.images = images;
+    }
 
     /** images: URL ảnh đã tải lên qua POST /reviews/images (tối đa 5). */
     public record ReviewRequest(@Min(1) @Max(5) int rating, @Size(max = 2000) String content,
@@ -135,7 +152,7 @@ public class ReviewService {
                 INSERT INTO reviews(product_id, user_id, order_id, rating, content, variant_label)
                 VALUES (:p, :u, :o, :r, :c, :v) RETURNING id
                 """).param("p", pid).param("u", uid).param("o", order.get("order_id")).param("r", r.rating())
-                .param("c", r.content() == null || r.content().isBlank() ? null : r.content().trim()).param("v", order.get("label"))
+                .param("c", blankToNull(r.content())).param("v", order.get("label"))
                 .query(Long.class).single();
         attachImages(id, r.images());
         evictProduct(slug);
@@ -185,9 +202,7 @@ public class ReviewService {
     @Transactional
     public LikeState like(long reviewId, boolean on) {
         long uid = CurrentUser.id().orElseThrow(() -> ApiException.unauthorized("Cần đăng nhập"));
-        boolean visible = jdbc.sql("SELECT approved FROM reviews WHERE id = :id").param("id", reviewId).query(Boolean.class)
-                .optional().orElse(false);
-        if (!visible) throw ApiException.notFound("Đánh giá " + reviewId);
+        requireVisible(reviewId);
         if (on) jdbc.sql("INSERT INTO review_likes(review_id, user_id) VALUES (:r, :u) ON CONFLICT DO NOTHING")
                 .param("r", reviewId).param("u", uid).update();
         else jdbc.sql("DELETE FROM review_likes WHERE review_id = :r AND user_id = :u").param("r", reviewId).param("u", uid).update();
@@ -223,9 +238,7 @@ public class ReviewService {
     @Transactional
     public CommentView comment(long reviewId, CommentRequest r) {
         long uid = CurrentUser.id().orElseThrow(() -> ApiException.unauthorized("Cần đăng nhập"));
-        boolean visible = jdbc.sql("SELECT approved FROM reviews WHERE id = :id").param("id", reviewId).query(Boolean.class)
-                .optional().orElse(false);
-        if (!visible) throw ApiException.notFound("Đánh giá " + reviewId);
+        requireVisible(reviewId);
         long id = jdbc.sql("""
                 INSERT INTO review_comments(review_id, user_id, from_shop, content) VALUES (:r, :u, :s, :c) RETURNING id
                 """).param("r", reviewId).param("u", uid).param("s", isStaff()).param("c", r.content().trim())
@@ -251,7 +264,7 @@ public class ReviewService {
     }
 
     private static boolean isStaff() {
-        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        var auth = SecurityContextHolder.getContext().getAuthentication();
         return auth != null && auth.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_STAFF".equals(a.getAuthority()));
     }
@@ -316,7 +329,7 @@ public class ReviewService {
                 INSERT INTO reviews(product_id, user_id, order_id, rating, content, variant_label, author_name)
                 VALUES (:p, :u, :o, :r, :c, :v, :a) RETURNING id
                 """).param("p", pid).param("u", userId).param("o", orderId).param("r", r.rating())
-                .param("c", r.content() == null || r.content().isBlank() ? null : r.content().trim())
+                .param("c", blankToNull(r.content()))
                 .param("v", row.get("label")).param("a", row.get("customer_name"))
                 .query(Long.class).single();
         attachImages(id, r.images());
@@ -335,7 +348,7 @@ public class ReviewService {
         return ((Number) o.get("id")).longValue();
     }
 
-    private static Reviewable reviewable(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
+    private static Reviewable reviewable(ResultSet rs, int i) throws SQLException {
         return new Reviewable(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getBoolean(6));
     }
 
@@ -388,12 +401,22 @@ public class ReviewService {
 
     private Optional<Map<String, Object>> deliveredOrder(long pid, long uid) {
         return jdbc.sql("""
-                SELECT o.id AS order_id,
-                       CASE v.type WHEN 'DECANT' THEN 'Chiết ' WHEN 'TESTER' THEN 'Tester ' ELSE '' END || v.volume_ml || 'ml' AS label
+                SELECT o.id AS order_id, %s AS label
                 FROM orders o JOIN order_items oi ON oi.order_id = o.id JOIN product_variants v ON v.id = oi.variant_id
                 WHERE o.user_id = :u AND o.status = 'DELIVERED' AND v.product_id = :p
                 ORDER BY o.created_at DESC LIMIT 1
-                """).param("u", uid).param("p", pid).query().listOfRows().stream().findFirst();
+                """.formatted(LABEL)).param("u", uid).param("p", pid).query().listOfRows().stream().findFirst();
+    }
+
+    /** Đánh giá phải tồn tại và đang hiện thì mới được thích / bình luận. */
+    private void requireVisible(long reviewId) {
+        boolean visible = jdbc.sql("SELECT approved FROM reviews WHERE id = :id").param("id", reviewId)
+                .query(Boolean.class).optional().orElse(false);
+        if (!visible) throw ApiException.notFound("Đánh giá " + reviewId);
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 
     private long productId(String slug) {

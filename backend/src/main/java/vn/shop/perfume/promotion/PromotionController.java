@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -44,12 +43,16 @@ class PromotionController {
     List<PromotionAdminService.FlashSaleAdminView> listFlash() { return admin.listFlashSales(); }
 
     @PostMapping("/admin/flash-sales") @ResponseStatus(HttpStatus.CREATED) @PreAuthorize("hasRole('ADMIN')") @SecurityRequirement(name = "bearer")
-    Map<String, Long> createFlash(@Valid @RequestBody PromotionAdminService.FlashSaleRequest r) {
-        return Map.of("id", admin.createFlashSale(r));
+    Created createFlash(@Valid @RequestBody PromotionAdminService.FlashSaleRequest r) {
+        return new Created(admin.createFlashSale(r));
     }
 
     @PatchMapping("/admin/flash-sales/{id}") @PreAuthorize("hasRole('ADMIN')") @SecurityRequirement(name = "bearer")
-    void toggleFlash(@PathVariable long id, @RequestBody Map<String, Boolean> body) {
-        admin.setFlashSaleActive(id, Boolean.TRUE.equals(body.get("active")));
+    void toggleFlash(@PathVariable long id, @RequestBody ActiveToggle body) {
+        admin.setFlashSaleActive(id, Boolean.TRUE.equals(body.active()));
     }
+
+    record Created(long id) {}
+
+    record ActiveToggle(Boolean active) {}
 }

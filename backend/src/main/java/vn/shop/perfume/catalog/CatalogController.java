@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.net.URI;
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -57,7 +56,7 @@ class CatalogController {
             case CatalogQueryService.Found f -> ResponseEntity.ok(f.detail());
             case CatalogQueryService.Moved m -> ResponseEntity.status(HttpStatus.MOVED_PERMANENTLY)
                     .location(URI.create("/api/v1/products/" + m.newSlug()))
-                    .body(Map.of("redirectSlug", m.newSlug()));
+                    .body(new Redirect(m.newSlug()));
         };
     }
 
@@ -72,4 +71,7 @@ class CatalogController {
 
     @GetMapping("/seo/sitemap-data")
     List<SitemapEntry> sitemap() { return query.sitemapData(); }
+
+    /** Body của 301 khi slug sản phẩm đã đổi. */
+    record Redirect(String redirectSlug) {}
 }

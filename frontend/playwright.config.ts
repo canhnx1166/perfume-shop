@@ -41,7 +41,7 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: "npx vite --port 5179 --strictPort",
+      command: "npx vite --port 5179 --strictPort --bypass-lock",
       url: baseURL,
       env: { API_URL: "http://localhost:8089" },
       timeout: 60_000,

@@ -2,6 +2,7 @@ package vn.shop.perfume.auth;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
@@ -39,7 +40,7 @@ class MetricsAccess implements AuthorizationManager<RequestAuthorizationContext>
     private static boolean isLoopback(String addr) {
         try {
             return InetAddress.getByName(addr).isLoopbackAddress();
-        } catch (Exception e) {
+        } catch (UnknownHostException e) {
             return false;
         }
     }

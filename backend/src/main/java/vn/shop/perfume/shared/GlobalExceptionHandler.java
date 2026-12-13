@@ -1,10 +1,12 @@
 package vn.shop.perfume.shared;
 
 import java.net.URI;
+import java.sql.SQLTransientConnectionException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -12,35 +14,18 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+/** Chuyển mọi lỗi thành ProblemDetail (RFC 9457) với thông điệp tiếng Việt. */
 @RestControllerAdvice
-public class GlobalExceptionHandler extends ResponseEntityExceptionHandler
-        implements org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice<Object> {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
-
-    @Override
-    public boolean supports(org.springframework.core.MethodParameter returnType,
-            Class<? extends org.springframework.http.converter.HttpMessageConverter<?>> converterType) {
-        return true;
-    }
-
-    /** Mọi ProblemDetail (kể cả từ controller như PaymentController) đều có instance = đường dẫn request. */
-    @Override
-    public Object beforeBodyWrite(Object body, org.springframework.core.MethodParameter returnType,
-            org.springframework.http.MediaType contentType,
-            Class<? extends org.springframework.http.converter.HttpMessageConverter<?>> converterType,
-            org.springframework.http.server.ServerHttpRequest request,
-            org.springframework.http.server.ServerHttpResponse response) {
-        if (body instanceof ProblemDetail pd && pd.getInstance() == null) {
-            pd.setInstance(URI.create(request.getURI().getRawPath()));
-        }
-        return body;
-    }
 
     /** Hết kết nối DB: client thử lại sau chừng này giây (pool thường giải phóng nhanh khi truy vấn dài kết thúc). */
     static final int DB_BUSY_RETRY_AFTER_SECONDS = 5;
@@ -62,18 +47,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler
      * Pool Hikari hết kết nối (quá connection-timeout): đây là quá tải tạm thời chứ không phải lỗi code, nên trả
      * 503 + Retry-After thay vì 500, và log WARN một dòng (không in stack trace dài cho mỗi request đang xếp hàng).
      */
-    @ExceptionHandler(org.springframework.transaction.CannotCreateTransactionException.class)
-    ResponseEntity<ProblemDetail> handleNoTransaction(org.springframework.transaction.CannotCreateTransactionException ex) {
+    @ExceptionHandler(CannotCreateTransactionException.class)
+    ResponseEntity<ProblemDetail> handleNoTransaction(CannotCreateTransactionException ex) {
         if (isPoolExhausted(ex)) return dbBusy(ex);
         log.error("Không mở được transaction", ex);
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống, vui lòng thử lại");
-        pd.setTitle("Lỗi hệ thống");
-        return ResponseEntity.internalServerError().body(pd);
+        return ResponseEntity.internalServerError().body(internalError());
     }
 
     static boolean isPoolExhausted(Throwable ex) {
         for (Throwable t = ex; t != null; t = t.getCause() == t ? null : t.getCause()) {
-            if (t instanceof java.sql.SQLTransientConnectionException) return true;
+            if (t instanceof SQLTransientConnectionException) return true;
         }
         return false;
     }
@@ -104,26 +87,50 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler
     }
 
     /** Lưới an toàn: lỗi PS* từ stored function chưa được service tự chuyển. */
-    @ExceptionHandler(org.springframework.dao.DataAccessException.class)
-    ResponseEntity<ProblemDetail> handleDataAccess(org.springframework.dao.DataAccessException ex) {
+    @ExceptionHandler(DataAccessException.class)
+    ResponseEntity<ProblemDetail> handleDataAccess(DataAccessException ex) {
         if (isPoolExhausted(ex)) return dbBusy(ex);
         RuntimeException t = DbErrors.translate(ex);
         if (t instanceof ApiException api) return handleApi(api);
         log.error("Lỗi truy cập dữ liệu", ex);
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống, vui lòng thử lại");
-        pd.setTitle("Lỗi hệ thống");
-        return ResponseEntity.internalServerError().body(pd);
+        return ResponseEntity.internalServerError().body(internalError());
     }
 
+    /** Lỗi @Valid trên @RequestBody: trả từng trường sai trong {@code errors}. */
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không hợp lệ");
-        pd.setTitle("Lỗi kiểm tra dữ liệu");
         Map<String, String> errors = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors()
                 .forEach(fe -> errors.putIfAbsent(fe.getField(), fe.getDefaultMessage()));
+        return ResponseEntity.badRequest().body(validationProblem(errors));
+    }
+
+    /** Lỗi ràng buộc trên @PathVariable / @RequestParam (Spring 6.1+ kiểm trực tiếp trên tham số method). */
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        // Lỗi kiểm giá trị trả về (5xx) là lỗi phía server: để mặc định của Spring xử lý
+        if (!status.is4xxClientError()) return super.handleHandlerMethodValidationException(ex, headers, status, request);
+        Map<String, String> errors = new LinkedHashMap<>();
+        ex.getParameterValidationResults().forEach(r -> {
+            String name = r.getMethodParameter().getParameterName();
+            r.getResolvableErrors().stream().findFirst()
+                    .ifPresent(e -> errors.putIfAbsent(name == null ? "param" : name, e.getDefaultMessage()));
+        });
+        return ResponseEntity.badRequest().body(validationProblem(errors));
+    }
+
+    private static ProblemDetail validationProblem(Map<String, String> errors) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không hợp lệ");
+        pd.setTitle("Lỗi kiểm tra dữ liệu");
         pd.setProperty("errors", errors);
-        return ResponseEntity.badRequest().body(pd);
+        return pd;
+    }
+
+    private static ProblemDetail internalError() {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Lỗi hệ thống, vui lòng thử lại");
+        pd.setTitle("Lỗi hệ thống");
+        return pd;
     }
 }

@@ -1,6 +1,7 @@
 package vn.shop.perfume.payment;
 
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import javax.crypto.Mac;
@@ -25,7 +26,7 @@ final class Signatures {
             Mac mac = Mac.getInstance(alg);
             mac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), alg));
             return HexFormat.of().formatHex(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception e) {
+        } catch (GeneralSecurityException e) {
             throw new IllegalStateException("Không tạo được chữ ký " + alg, e);
         }
     }
