@@ -1,5 +1,6 @@
 # Shop nước hoa trên minikube: api (Spring Boot) + web (nginx phục vụ React).
-# Không apply trực tiếp: scripts\k8s.cmd up thay __API_IMAGE__ / __WEB_IMAGE__ / __CONFIG_HASH__, tạo Secret và ConfigMap rồi mới apply.
+# Argo CD deploy thư mục này từ git (kustomization.yaml chọn phiên bản image). Chạy tay: kubectl apply -k k8s
+# Secret perfume-env / perfume-db KHÔNG nằm trong git: scripts\k8s.cmd up tạo từ .env.
 #
 # Dữ liệu vẫn nằm ngoài cụm, gọi qua host.minikube.internal (máy Windows):
 #   PostgreSQL 5432 (cài trên máy), Redis 6379 / MinIO 9000 / n8n 5678 / Tempo 4318 (docker-compose.infra.yml)
@@ -27,12 +28,12 @@ spec:
   strategy: { type: Recreate }    # máy ít RAM: tắt bản cũ rồi mới chạy bản mới
   selector: { matchLabels: { app: api } }
   template:
-    metadata: { labels: { app: api }, annotations: { perfume/config: "__CONFIG_HASH__" } }
+    metadata: { labels: { app: api } }
     spec:
       enableServiceLinks: false
       containers:
         - name: api
-          image: __API_IMAGE__
+          image: perfume-api
           imagePullPolicy: Never
           ports: [{ containerPort: 8080 }]
           envFrom: [{ secretRef: { name: perfume-env } }]    # toàn bộ .env
@@ -71,12 +72,12 @@ spec:
   replicas: 1
   selector: { matchLabels: { app: web } }
   template:
-    metadata: { labels: { app: web }, annotations: { perfume/config: "__CONFIG_HASH__" } }
+    metadata: { labels: { app: web } }
     spec:
       enableServiceLinks: false
       containers:
         - name: web
-          image: __WEB_IMAGE__
+          image: perfume-web
           imagePullPolicy: Never
           ports: [{ containerPort: 3000 }]
           env:
@@ -91,6 +92,6 @@ spec:
             httpGet: { path: /, port: 3000 }
             periodSeconds: 5
       volumes:
-        # frontend/nginx.conf.template với DNS của Docker (127.0.0.11) đổi thành DNS của cụm
+        # web-nginx.conf.template: xem kustomization.yaml
         - name: nginx-template
           configMap: { name: web-nginx }

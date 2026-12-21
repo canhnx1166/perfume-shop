@@ -1,0 +1,14 @@
+# newTag do scripts\k8s.cmd build cập nhật (12 ký tự đầu của mã image). Commit + push thì Argo CD tự deploy.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: default
+resources: [app.yaml]
+images:
+  - name: perfume-api
+    newTag: "575484be0428"
+  - name: perfume-web
+    newTag: "822521049a92"
+configMapGenerator:
+  # Tạo từ frontend/nginx.conf.template (scripts\k8s.cmd build), chỉ đổi DNS của Docker thành DNS của cụm
+  - name: web-nginx
+    files: [default.conf.template=web-nginx.conf.template]
