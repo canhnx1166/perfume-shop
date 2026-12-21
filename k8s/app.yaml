@@ -1,0 +1,96 @@
+# Shop nước hoa trên minikube: api (Spring Boot) + web (nginx phục vụ React).
+# Không apply trực tiếp: scripts\k8s.cmd up thay __API_IMAGE__ / __WEB_IMAGE__ / __CONFIG_HASH__, tạo Secret và ConfigMap rồi mới apply.
+#
+# Dữ liệu vẫn nằm ngoài cụm, gọi qua host.minikube.internal (máy Windows):
+#   PostgreSQL 5432 (cài trên máy), Redis 6379 / MinIO 9000 / n8n 5678 / Tempo 4318 (docker-compose.infra.yml)
+apiVersion: v1
+kind: Service
+metadata: { name: api, labels: { app: api } }
+spec:
+  type: NodePort
+  selector: { app: api }
+  ports: [{ port: 8080, targetPort: 8080, nodePort: 30080 }]   # localhost:8080
+---
+apiVersion: v1
+kind: Service
+metadata: { name: web, labels: { app: web } }
+spec:
+  type: NodePort
+  selector: { app: web }
+  ports: [{ port: 3000, targetPort: 3000, nodePort: 30300 }]   # localhost:3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: api, labels: { app: api } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }    # máy ít RAM: tắt bản cũ rồi mới chạy bản mới
+  selector: { matchLabels: { app: api } }
+  template:
+    metadata: { labels: { app: api }, annotations: { perfume/config: "__CONFIG_HASH__" } }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: api
+          image: __API_IMAGE__
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8080 }]
+          envFrom: [{ secretRef: { name: perfume-env } }]    # toàn bộ .env
+          env:                                               # ghi đè phần địa chỉ trong .env
+            - { name: SPRING_PROFILES_ACTIVE, value: dev }
+            - { name: DB_URL, value: "jdbc:postgresql://host.minikube.internal:5432/perfume" }
+            - { name: DB_USER, valueFrom: { secretKeyRef: { name: perfume-db, key: DB_USER } } }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: perfume-db, key: DB_PASSWORD } } }
+            - { name: REDIS_HOST, value: host.minikube.internal }
+            - { name: MINIO_ENDPOINT, value: "http://host.minikube.internal:9000" }
+            - { name: N8N_WEBHOOK_URL, value: "http://host.minikube.internal:5678/webhook/perfume-orders" }
+            - { name: OTEL_TRACES_ENABLED, value: "true" }
+            - { name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, value: "http://host.minikube.internal:4318/v1/traces" }
+            - { name: LOG_FILE, value: "" }                  # xem log bằng kubectl logs
+            - { name: UPLOAD_DIR, value: /tmp/uploads }      # ảnh thật nằm ở MinIO (STORAGE_TYPE=s3)
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 1Gi }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 15
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+            periodSeconds: 5
+            timeoutSeconds: 5
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: web, labels: { app: web } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web }, annotations: { perfume/config: "__CONFIG_HASH__" } }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: web
+          image: __WEB_IMAGE__
+          imagePullPolicy: Never
+          ports: [{ containerPort: 3000 }]
+          env:
+            - { name: API_URL, value: "http://api:8080" }
+            - { name: MEDIA_URL, value: "http://host.minikube.internal:9000/perfume-images" }
+          volumeMounts:
+            - { name: nginx-template, mountPath: /etc/nginx/templates }
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /, port: 3000 }
+            periodSeconds: 5
+      volumes:
+        # frontend/nginx.conf.template với DNS của Docker (127.0.0.11) đổi thành DNS của cụm
+        - name: nginx-template
+          configMap: { name: web-nginx }
