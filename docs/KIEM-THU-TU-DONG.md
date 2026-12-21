@@ -4,8 +4,8 @@ Hai lớp test, chạy độc lập, **không đụng dữ liệu thật** (DB r
 
 | Lớp | Công cụ | Vị trí | Số test | Lệnh |
 |---|---|---|---|---|
-| API / nghiệp vụ backend | JUnit 5 + Spring Boot Test + Testcontainers (PostgreSQL 17) | `backend/src/test` | 87 | `cd backend; mvn test` |
-| Giao diện (E2E) | Playwright (Chromium) | `frontend/e2e` | 31 | `cd frontend; npm run e2e` |
+| API / nghiệp vụ backend | JUnit 5 + Spring Boot Test + Testcontainers (PostgreSQL 17) | `backend/src/test` | 95 | `cd backend; mvn test` |
+| Giao diện (E2E) | Playwright (Chromium) | `frontend/e2e` | 33 | `cd frontend; npm run e2e` |
 
 Cần: Docker Desktop đang chạy, Java 21, Maven, Node 20.
 
@@ -39,6 +39,7 @@ Lưu ý: chế độ này tạo sản phẩm/đơn test thật trên môi trư�
 | Danh mục, tìm kiếm không dấu, lọc (giá, loại, nốt, thương hiệu, flash sale), gợi ý | ShopApiIntegrationTest, FeatureCoverage | shop-catalog: tìm kiếm, gợi ý, lọc giá |
 | Chi tiết sản phẩm, đổi slug -> 301, sản phẩm nháp/lưu trữ bị ẩn | ShopApiIntegrationTest, FeatureCoverage | shop-catalog: trang chi tiết, 404 |
 | Giỏ hàng (thêm, cộng dồn, sửa số lượng, xóa) | FeatureCoverage | shop-checkout: tăng/giảm/xóa |
+| Chọn món trong giỏ để thanh toán, mua kèm deal sốc, combo | DealPricerTest, DealIntegrationTest | shop-deals |
 | Đặt hàng COD, idempotency, chống bán vượt tồn (100 request đồng thời) | ShopApiIntegrationTest | shop-checkout: đặt hàng, validate form |
 | Thanh toán online MoMo / ZaloPay / VNPay / PayOS / VietQR, IPN, chữ ký, ngắt mạch | OnlinePayments, VnPayFlow, GatewaySignature, PaymentCircuitOpen, PaymentDisabled | (chưa: cổng thật cần khóa sandbox) |
 | Khuyến mãi: mã giảm giá, flash sale, giới hạn 1 lần/SĐT, bật/tắt | ShopApiIntegrationTest, FeatureCoverage | admin: tạo mã rồi khách áp dụng; shop-checkout: mã sai báo lỗi |

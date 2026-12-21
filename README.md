@@ -109,6 +109,8 @@ Giao diện tự thiết kế (bảng màu rượu vang/hồng/vàng), không d�
 | Tính năng | Backend | Frontend |
 |---|---|---|
 | Flash sale có đếm ngược, giới hạn suất | `V2`: `flash_sales`, `flash_sale_items`, view `active_flash_items`; trừ suất nguyên tử, hủy đơn trả suất | Khối flash sale trang chủ, thanh "đã bán", dải flash trên trang sản phẩm |
+| Mua kèm deal sốc, combo mua nhiều giảm % | `V10`: `deals`, `deal_items`; `promotion/DealPricer` tính giá, không cộng dồn với flash sale (lấy giá thấp hơn) | Khối deal trên trang sản phẩm, nhãn deal ở giỏ/thanh toán, tạo ở Quản trị > Khuyến mãi |
+| Chọn từng món trong giỏ để thanh toán | `selectedSkus` ở `/orders/quote` và `/orders`; đặt xong chỉ xóa các món đã đặt | Ô chọn từng món, "Chọn tất cả"; "Mua ngay" chỉ chọn món vừa mua |
 | Mã giảm giá (% hoặc số tiền, đơn tối thiểu, giảm tối đa, giới hạn lượt, 1 lần/SĐT) | `coupons`, `coupon_usages`; khóa `pg_advisory_xact_lock`; hủy đơn trả lượt | Dải voucher trang chủ, chọn/nhập mã ở thanh toán, `POST /orders/quote` tính trước |
 | Đánh giá sao + bình luận | Chỉ khách có đơn DELIVERED; 1 đánh giá/sản phẩm/khách; admin ẩn/hiện | Tóm tắt điểm, lọc theo sao, form đánh giá |
 | Đã bán / điểm trung bình trên thẻ sản phẩm | view `product_stats` (không tính đơn hủy) | Thẻ sản phẩm, trang chi tiết |

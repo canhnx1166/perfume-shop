@@ -37,6 +37,16 @@ export interface ShopInfo {
 }
 export interface PublicCoupon { code: string; description?: string; type: "PERCENT" | "FIXED"; value: number; minSubtotal: number; maxDiscount?: number; endsAt?: string }
 
+export interface DealItem {
+  role: "MAIN" | "ADD_ON" | "COMBO"; sku: string; productName: string; productSlug: string; brandName: string; brandSlug: string;
+  volumeMl: number; variantType: VariantType; imageUrl?: string; price: number; currentPrice: number; dealPrice?: number; available: number;
+}
+/** ADD_ON: mua sản phẩm chính được mua kèm giá sốc. COMBO: mua từ minQty sản phẩm trong nhóm giảm percent %. */
+export interface Deal {
+  id: number; name: string; type: "ADD_ON" | "COMBO"; minQty?: number; percent?: number; maxPerMain?: number;
+  startsAt: string; endsAt?: string; active: boolean; items: DealItem[];
+}
+
 export const formatVnd = (n?: number | null) =>
   n == null ? "" : new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(n) + "₫";
 

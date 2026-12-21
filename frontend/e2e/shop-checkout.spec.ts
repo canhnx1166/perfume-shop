@@ -66,6 +66,7 @@ test.describe("Giỏ hàng, đặt hàng và tra cứu đơn", () => {
   test("form thanh toán bắt buộc điền thông tin", async ({ page }) => {
     await page.goto(`/nuoc-hoa/${f.brandSlug}/${f.slug}`);
     await page.getByRole("button", { name: /Thêm vào giỏ/ }).first().click();
+    await expect(page.locator(".toast-line")).toBeVisible(); // đã lưu vào giỏ mới chuyển trang
     await page.goto("/thanh-toan");
     await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();
     // trình duyệt chặn submit vì trường required còn trống -> vẫn ở trang thanh toán
@@ -78,6 +79,7 @@ test.describe("Giỏ hàng, đặt hàng và tra cứu đơn", () => {
   test("mã giảm giá sai báo lỗi", async ({ page }) => {
     await page.goto(`/nuoc-hoa/${f.brandSlug}/${f.slug}`);
     await page.getByRole("button", { name: /Thêm vào giỏ/ }).first().click();
+    await expect(page.locator(".toast-line")).toBeVisible(); // đã lưu vào giỏ mới chuyển trang
     await page.goto("/thanh-toan");
     await page.getByRole("textbox", { name: "Mã giảm giá" }).fill("KHONGCOMANAY");
     await page.getByRole("button", { name: "Áp dụng" }).click();
@@ -87,6 +89,7 @@ test.describe("Giỏ hàng, đặt hàng và tra cứu đơn", () => {
   test("đơn đã giao: khách vãng lai đánh giá từ trang tra cứu, sao hiện trên trang sản phẩm", async ({ page, baseURL }) => {
     await page.goto(`/nuoc-hoa/${f.brandSlug}/${f.slug}`);
     await page.getByRole("button", { name: /Thêm vào giỏ/ }).first().click();
+    await expect(page.locator(".toast-line")).toBeVisible(); // đã lưu vào giỏ mới chuyển trang
     await page.goto("/thanh-toan");
     await fillCheckoutAddress(page);
     await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();

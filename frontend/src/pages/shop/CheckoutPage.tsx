@@ -2,7 +2,8 @@ import Icon from "@/components/Icon";
 import Link from "@/components/Link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/auth";
-import { cartChanged, cartId } from "@/lib/cart";
+import { cartChanged, cartId, loadCart, type Quote } from "@/lib/cart";
+import { selectedSkus } from "@/lib/cartSelection";
 import { track } from "@/lib/track";
 import { useAuth } from "@/lib/useAuth";
 import { formatVnd, type PublicCoupon } from "@/lib/api";
@@ -10,8 +11,6 @@ import { SAVED_COUPON_KEY } from "@/components/AddToCart";
 import { imgSize } from "@/lib/img";
 import { startPayment, type MethodInfo, type PaymentMethod } from "@/lib/payment";
 
-interface QuoteLine { sku: string; name: string; imageUrl?: string; unitPrice: number; listPrice: number; flashSale: boolean; qty: number; available: number; lineTotal: number }
-interface Quote { items: QuoteLine[]; subtotal: number; discount: number; couponCode?: string; couponError?: string; shippingFee: number; total: number; freeShippingThreshold: number }
 interface Address { id: number; recipient: string; phone: string; line1: string; ward?: string; district?: string; province: string; isDefault: boolean }
 interface OrderView { code: string; total: number; customerPhone: string; paymentMethod: PaymentMethod }
 
@@ -42,10 +41,12 @@ export default function CheckoutPage() {
   const phone = addrId === "new" ? form.phone : addresses.find((a) => a.id === addrId)?.phone ?? "";
 
   const refreshQuote = useCallback(async () => {
-    const id = cartId();
-    if (!id) { setLoadErr("Giỏ hàng trống"); return; }
     try {
-      setQuote(await api<Quote>("/orders/quote", { method: "POST", json: { cartId: id, couponCode: coupon || null, customerPhone: phone || null } }));
+      const cart = await loadCart();
+      if (!cart || cart.items.length === 0) { setLoadErr("Giỏ hàng trống"); return; }
+      const skus = selectedSkus(cart);
+      if (skus.length === 0) { setLoadErr("Bạn chưa chọn sản phẩm nào trong giỏ hàng"); return; }
+      setQuote(await api<Quote>("/orders/quote", { method: "POST", json: { cartId: cart.cartId, selectedSkus: skus, couponCode: coupon || null, customerPhone: phone || null } }));
     } catch (e) { setLoadErr((e as Error).message); }
   }, [coupon, phone]);
 
@@ -73,7 +74,8 @@ export default function CheckoutPage() {
       const o = await api<OrderView>("/orders", {
         method: "POST", headers: { "Idempotency-Key": idemKey.current },
         json: {
-          cartId: cartId(), paymentMethod: method, couponCode: quote?.couponCode ?? null, note: form.note || null,
+          // Đặt đúng các món đang hiện trên trang; món không chọn vẫn ở lại giỏ
+          cartId: cartId(), selectedSkus: [...new Set(quote!.items.map((i) => i.sku))], paymentMethod: method, couponCode: quote?.couponCode ?? null, note: form.note || null,
           customerName: a ? a.recipient : form.name, customerPhone: a ? a.phone : form.phone, customerEmail: form.email || null,
           shippingAddress: a ? { line1: a.line1, ward: a.ward ?? null, district: a.district ?? null, province: a.province }
             : { line1: form.line1, ward: form.ward || null, district: form.district || null, province: form.province },
@@ -132,9 +134,15 @@ export default function CheckoutPage() {
       </div>
     );
   }
-  if (loadErr) return <div className="panel center"><p>{loadErr}</p><Link href="/">Xem sản phẩm</Link></div>;
+  if (loadErr) return <div className="panel center"><p>{loadErr}</p><Link href="/gio-hang">Xem giỏ hàng</Link></div>;
   if (!quote) return <p className="muted">Đang tải…</p>;
   if (quote.items.length === 0) return <div className="panel center"><p>Giỏ hàng trống.</p><Link href="/">Xem sản phẩm</Link></div>;
+
+  // Một SKU có thể tách 2 dòng (giá deal + giá thường) nên so tồn kho theo tổng số lượng của SKU
+  const short = (sku: string) => {
+    const lines = quote.items.filter((i) => i.sku === sku);
+    return lines.reduce((s, i) => s + i.qty, 0) > lines[0].available;
+  };
 
   return (
     <form className="checkout" onSubmit={submit}>
@@ -171,10 +179,10 @@ export default function CheckoutPage() {
       <section className="panel">
         <h2>Sản phẩm</h2>
         {quote.items.map((i) => (
-          <div key={i.sku} className="co-row">
+          <div key={`${i.sku}-${i.unitPrice}`} className="co-row">
             <span className="thumb tiny">{i.imageUrl ? <img src={imgSize(i.imageUrl, 160)} alt="" width={60} height={60} /> : <span className="placeholder">{i.name.slice(0, 1)}</span>}</span>
-            <span className="grow">{i.name}{i.flashSale && <span className="flash-tag inline"><Icon name="bolt" label="Flash sale" /></span>}
-              {i.qty > i.available && <span className="error small block">Chỉ còn {i.available}</span>}</span>
+            <span className="grow">{i.name}{i.flashSale && <span className="flash-tag inline"><Icon name="bolt" label="Flash sale" /></span>}{i.dealName && <span className="deal-tag block">{i.dealName}</span>}
+              {short(i.sku) && <span className="error small block">Chỉ còn {i.available}</span>}</span>
             <span>{i.listPrice > i.unitPrice && <s className="muted small">{formatVnd(i.listPrice)} </s>}{formatVnd(i.unitPrice)}</span>
             <span>× {i.qty}</span>
             <span className="price">{formatVnd(i.lineTotal)}</span>
@@ -229,7 +237,7 @@ export default function CheckoutPage() {
         </dl>
         {quote.shippingFee > 0 && <p className="small muted">Mua thêm {formatVnd(quote.freeShippingThreshold - quote.subtotal)} để được miễn phí giao hàng.</p>}
         {err && <p className="error" role="alert">{err}</p>}
-        <button className="primary big" disabled={busy || quote.items.some((i) => i.qty > i.available)}>{busy ? "Đang đặt…" : method === "COD" ? "Đặt hàng" : "Đặt hàng và thanh toán"}</button>
+        <button className="primary big" disabled={busy || quote.items.some((i) => short(i.sku))}>{busy ? "Đang đặt…" : method === "COD" ? "Đặt hàng" : "Đặt hàng và thanh toán"}</button>
       </section>
     </form>
   );

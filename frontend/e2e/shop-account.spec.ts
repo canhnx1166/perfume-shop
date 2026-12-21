@@ -109,6 +109,7 @@ test.describe("Tài khoản khách hàng", () => {
     await login(page);
     await page.goto(`/nuoc-hoa/${f.brandSlug}/${f.slug}`);
     await page.getByRole("button", { name: /Thêm vào giỏ/ }).first().click();
+    await expect(page.locator(".toast-line")).toBeVisible(); // đã lưu vào giỏ mới chuyển trang
     await page.goto("/thanh-toan");
     await expect(page.locator(".addr-list").first()).toContainText("Người Nhận E2E");
     await page.getByRole("button", { name: "Đặt hàng", exact: true }).click();

@@ -152,6 +152,7 @@ test.describe("Trang quản trị", () => {
 
     await page.goto(`/nuoc-hoa/${f.brandSlug}/${f.slug}`);
     await page.getByRole("button", { name: /Thêm vào giỏ/ }).first().click();
+    await expect(page.locator(".toast-line")).toBeVisible(); // đã lưu vào giỏ mới chuyển trang
     await page.goto("/thanh-toan");
     await page.getByRole("textbox", { name: "Mã giảm giá" }).fill(code);
     await page.getByRole("button", { name: "Áp dụng" }).click();

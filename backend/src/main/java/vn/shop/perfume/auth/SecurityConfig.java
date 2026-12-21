@@ -49,7 +49,7 @@ class SecurityConfig {
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/brands", "/api/v1/categories", "/api/v1/banners",
-                        "/api/v1/flash-sales/**", "/api/v1/coupons", "/api/v1/shop",
+                        "/api/v1/flash-sales/**", "/api/v1/coupons", "/api/v1/deals", "/api/v1/shop",
                         "/api/v1/notes", "/api/v1/seo/**").permitAll()
                 .requestMatchers("/api/v1/cart/**").permitAll()
                 // thanh toán: checkout tự kiểm SĐT/chủ đơn, callback/IPN tự kiểm chữ ký của cổng

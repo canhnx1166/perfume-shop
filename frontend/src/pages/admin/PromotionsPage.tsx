@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/auth";
+import DealsPanel from "@/components/admin/DealsPanel";
 import { Alerts, PageHeader } from "@/components/admin/ui";
 import { formatVnd } from "@/lib/api";
 
@@ -57,7 +58,7 @@ export default function Promotions() {
 
   return (
     <div>
-      <PageHeader title="Khuyến mãi" description="Mã giảm giá áp dụng khi thanh toán và chương trình flash sale theo khung giờ." />
+      <PageHeader title="Khuyến mãi" description="Mã giảm giá áp dụng khi thanh toán, deal mua kèm, combo và chương trình flash sale theo khung giờ." />
       <Alerts err={err} msg={msg} />
 
       <section className="panel">
@@ -91,6 +92,8 @@ export default function Promotions() {
           <div className="span-all form-actions" style={{ marginTop: 0 }}><button className="primary">Tạo mã</button></div>
         </form>
       </section>
+
+      <DealsPanel />
 
       <section className="panel">
         <div className="card-title"><span>Flash sale ({flash.length})</span></div>

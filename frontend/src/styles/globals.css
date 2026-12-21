@@ -310,10 +310,13 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ---------- cart & checkout ---------- */
 .cart-page { display: flex; flex-direction: column; }
-.cart-head, .cart-row { display: grid; grid-template-columns: 1fr 130px 140px 130px 70px; gap: 12px; align-items: center; }
+.cart-head, .cart-row { display: grid; grid-template-columns: 20px 1fr 130px 140px 130px 70px; gap: 12px; align-items: center; }
 .cart-row { padding: 14px 0; border-bottom: 1px solid var(--line); }
 .cart-row:last-child { border-bottom: 0; }
 .cart-prod { display: flex; gap: 12px; align-items: flex-start; }
+.cart-all { flex-direction: row; align-items: center; gap: 8px; margin-right: auto; color: var(--ink); cursor: pointer; }
+.cart-row input[type="checkbox"], .cart-all input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand-ink); }
+.deal-tag { color: var(--brand-ink); font-size: 12px; font-weight: 600; }
 .checkout-bar { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: 16px; flex-wrap: wrap; box-shadow: 0 -2px 10px rgb(46 43 39 / .08); }
 .checkout-bar .button { padding: 12px 36px; }
 .checkout { display: flex; flex-direction: column; }
@@ -382,8 +385,11 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .grid.six, .grid.five { grid-template-columns: repeat(3, 1fr); }
   .quick-links { display: none; }
   .cart-head { display: none; }
-  .cart-row { grid-template-columns: 1fr 1fr; }
-  .cart-prod { grid-column: 1 / -1; }
+  .cart-row { grid-template-columns: 20px 1fr 1fr; }
+  .cart-row > input { grid-area: 1 / 1; }
+  .cart-prod { grid-column: 2 / -1; }
+  .cart-row > :nth-child(odd):not(input) { grid-column: 2; }
+  .cart-row > :nth-child(even):not(.cart-prod) { grid-column: 3; justify-self: end; }
   .sticky-title { top: 100px; }
 }
 @media (max-width: 520px) {

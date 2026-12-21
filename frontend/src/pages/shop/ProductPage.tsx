@@ -8,6 +8,7 @@ import Reviews from "@/components/Reviews";
 import Seo from "@/components/Seo";
 import Stars from "@/components/Stars";
 import WishButton from "@/components/WishButton";
+import DealBox from "@/components/pdp/DealBox";
 import SectionTabs from "@/components/pdp/SectionTabs";
 import ShopCard from "@/components/pdp/ShopCard";
 import Icon from "@/components/Icon";
@@ -114,6 +115,8 @@ export default function ProductPage() {
           <AddToCart variants={p.variants} coupons={coupons} shop={shop} />
         </div>
       </article>
+
+      <DealBox slug={p.slug} />
 
       <ShopCard shop={shop} brand={p.brand} />
 

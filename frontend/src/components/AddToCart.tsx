@@ -4,6 +4,7 @@ import { useRouter } from "@/lib/router";
 import { useEffect, useState } from "react";
 import Countdown from "./Countdown";
 import { addToCart } from "@/lib/cart";
+import { selectOnly } from "@/lib/cartSelection";
 import { discountPercent, formatVnd, TYPE_LABEL, type PublicCoupon, type ShopInfo, type Variant } from "@/lib/api";
 
 export const SAVED_COUPON_KEY = "perfume_saved_coupon";
@@ -50,8 +51,8 @@ export default function AddToCart({ variants, coupons = [], shop }: { variants: 
     if (!sku) return;
     setBusy(true); setMsg(null);
     try {
-      await addToCart(sku, qty);
-      if (buyNow) router.push("/gio-hang");
+      const cart = await addToCart(sku, qty);
+      if (buyNow) { selectOnly(cart, [sku]); router.push("/gio-hang"); }
       else setMsg({ ok: true, text: "Sản phẩm đã được thêm vào giỏ hàng" });
     } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
     finally { setBusy(false); }

@@ -93,6 +93,11 @@ public class CartService {
                 """).param("c", cartId).query((rs, i) -> new ItemRequest(rs.getString(1), rs.getInt(2))).list();
     }
 
+    void removeItems(UUID cartId, Collection<String> skus) {
+        jdbc.sql("DELETE FROM cart_items WHERE cart_id = :c AND variant_id IN (SELECT id FROM product_variants WHERE sku IN (:skus))")
+                .param("c", cartId).param("skus", skus).update();
+    }
+
     void clear(UUID cartId) {
         jdbc.sql("DELETE FROM cart_items WHERE cart_id = :c").param("c", cartId).update();
     }

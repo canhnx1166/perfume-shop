@@ -55,8 +55,8 @@ public class Order {
     }
 
     void addItem(Long variantId, String sku, String name, long unitPrice, long listPrice, Long flashItemId,
-                 long costPrice, int qty) {
-        items.add(new OrderItem(this, variantId, sku, name, unitPrice, listPrice, flashItemId, costPrice, qty));
+                 Long dealId, long costPrice, int qty) {
+        items.add(new OrderItem(this, variantId, sku, name, unitPrice, listPrice, flashItemId, dealId, costPrice, qty));
     }
 
     void price(long discount, String couponCode, long shippingFee) {

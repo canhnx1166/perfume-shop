@@ -25,6 +25,8 @@ import vn.shop.perfume.catalog.VariantLookup;
 import vn.shop.perfume.catalog.VariantLookup.VariantSnapshot;
 import vn.shop.perfume.inventory.InventoryService;
 import vn.shop.perfume.order.OrderDtos.*;
+import vn.shop.perfume.promotion.DealService;
+import vn.shop.perfume.promotion.DealService.DealPrice;
 import vn.shop.perfume.promotion.PromotionService;
 import vn.shop.perfume.shared.ApiException;
 import vn.shop.perfume.shared.CurrentUser;
@@ -39,6 +41,7 @@ public class OrderService {
     private final VariantLookup variants;
     private final InventoryService inventory;
     private final PromotionService promotions;
+    private final DealService deals;
     private final CartService carts;
     private final ShippingProperties shipping;
     private final JsonMapper json;
@@ -50,10 +53,11 @@ public class OrderService {
     private final SecureRandom random = new SecureRandom();
 
     OrderService(OrderRepository orders, VariantLookup variants, InventoryService inventory, PromotionService promotions,
-                 CartService carts, ShippingProperties shipping, JsonMapper json, JdbcClient jdbc,
+                 DealService deals, CartService carts, ShippingProperties shipping, JsonMapper json, JdbcClient jdbc,
                  PlatformTransactionManager txm, ApplicationEventPublisher events, OrderMapper mapper,
                  ObjectProvider<PaymentMethodPolicy> paymentPolicy) {
         this.orders = orders; this.variants = variants; this.inventory = inventory; this.promotions = promotions;
+        this.deals = deals;
         this.carts = carts; this.shipping = shipping; this.json = json; this.jdbc = jdbc;
         this.tx = new TransactionTemplate(txm);
         this.events = events;
@@ -73,15 +77,16 @@ public class OrderService {
     // ======================= Báo giá (không ghi gì) =======================
     @Transactional(readOnly = true)
     public Quote quote(QuoteRequest req) {
-        Map<String, Integer> qtyBySku = mergeLines(resolveItems(req.cartId(), req.items()));
+        Map<String, Integer> qtyBySku = mergeLines(resolveItems(req.cartId(), req.selectedSkus(), req.items()));
         Map<String, VariantSnapshot> snaps = loadSellable(qtyBySku.keySet());
+        Map<Long, DealPrice> dealPrices = dealPrices(qtyBySku, snaps);
         List<QuoteLine> lines = new ArrayList<>();
         qtyBySku.forEach((sku, qty) -> {
             VariantSnapshot v = snaps.get(sku);
-            boolean flashOk = v.flashItemId() != null;
-            long unit = flashOk ? v.flashPrice() : v.price();
-            lines.add(new QuoteLine(sku, v.displayName(), v.imageUrl(), v.productSlug(), v.brandSlug(), unit, v.price(),
-                    flashOk, qty, v.available(), unit * qty));
+            for (PricedPart p : split(v, qty, dealPrices.get(v.variantId()), v.flashItemId() != null)) {
+                lines.add(new QuoteLine(sku, v.displayName(), v.imageUrl(), v.productSlug(), v.brandSlug(), p.unitPrice(), v.price(),
+                        p.flash(), p.deal() == null ? null : p.deal().dealName(), p.qty(), v.available(), p.unitPrice() * p.qty()));
+            }
         });
         long subtotal = lines.stream().mapToLong(QuoteLine::lineTotal).sum();
         long discount = 0;
@@ -134,8 +139,9 @@ public class OrderService {
         if (!paymentEnabled(req.paymentMethod())) {
             throw ApiException.unprocessable("Phương thức thanh toán " + req.paymentMethod() + " hiện chưa bật");
         }
-        Map<String, Integer> qtyBySku = mergeLines(resolveItems(req.cartId(), req.items()));
+        Map<String, Integer> qtyBySku = mergeLines(resolveItems(req.cartId(), req.selectedSkus(), req.items()));
         Map<String, VariantSnapshot> snaps = loadSellable(qtyBySku.keySet());
+        Map<Long, DealPrice> dealPrices = dealPrices(qtyBySku, snaps);
 
         // Trả trước: chờ cổng xác nhận tiền (PENDING_PAYMENT), quá hạn thì job tự hủy và trả kho
         Order order = new Order(newCode(), CurrentUser.id().orElse(null),
@@ -151,9 +157,14 @@ public class OrderService {
             VariantSnapshot v = snaps.get(e.getKey());
             int qty = e.getValue();
             // Giành suất flash sale; hết suất thì bán giá thường (khách đã thấy giá ở bước báo giá)
-            boolean flash = v.flashItemId() != null && promotions.claimFlash(v.flashItemId(), qty);
-            order.addItem(v.variantId(), v.sku(), v.displayName(), flash ? v.flashPrice() : v.price(), v.price(),
-                    flash ? v.flashItemId() : null, v.costPrice(), qty);
+            DealPrice deal = dealPrices.get(v.variantId());
+            List<PricedPart> parts = split(v, qty, deal, v.flashItemId() != null);
+            int flashQty = parts.stream().filter(PricedPart::flash).mapToInt(PricedPart::qty).sum();
+            if (flashQty > 0 && !promotions.claimFlash(v.flashItemId(), flashQty)) parts = split(v, qty, deal, false);
+            for (PricedPart p : parts) {
+                order.addItem(v.variantId(), v.sku(), v.displayName(), p.unitPrice(), v.price(),
+                        p.flash() ? v.flashItemId() : null, p.deal() == null ? null : p.deal().dealId(), v.costPrice(), p.qty());
+            }
         }
         long subtotal = order.getItems().stream().mapToLong(OrderItem::lineTotal).sum();
         String code = blankToNull(req.couponCode());
@@ -163,7 +174,10 @@ public class OrderService {
         orders.saveAndFlush(order);
         if (code != null) promotions.recordUsage(code, order.getId(), req.customerPhone());
         history(order.getId(), null, order.getStatus(), "Khách đặt đơn", CurrentUser.subject().orElse("guest"));
-        if (req.cartId() != null) carts.clear(req.cartId());
+        if (req.cartId() != null) {
+            if (req.selectedSkus() == null) carts.clear(req.cartId());
+            else carts.removeItems(req.cartId(), qtyBySku.keySet());
+        }
         // Lưu vào event_publication cùng transaction; listener (n8n, báo cáo...) chạy sau khi commit
         events.publishEvent(new OrderEvents.OrderPlaced(order.getCode(), order.getCustomerName(), order.getCustomerPhone(),
                 order.getTotal(), order.getCouponCode(), order.getPaymentMethod(), order.getItems().stream()
@@ -171,11 +185,39 @@ public class OrderService {
         return toView(order);
     }
 
-    private List<ItemRequest> resolveItems(UUID cartId, List<ItemRequest> items) {
+    private Map<Long, DealPrice> dealPrices(Map<String, Integer> qtyBySku, Map<String, VariantSnapshot> snaps) {
+        return deals.priceFor(qtyBySku.entrySet().stream().map(e -> {
+            VariantSnapshot v = snaps.get(e.getKey());
+            return new DealService.Line(v.variantId(), e.getValue(), v.price());
+        }).toList());
+    }
+
+    /** Phần của một dòng hàng có cùng đơn giá. */
+    private record PricedPart(long unitPrice, int qty, boolean flash, DealPrice deal) {}
+
+    /** Giá deal và flash sale không cộng dồn: mỗi sản phẩm lấy giá thấp hơn, deal chỉ áp cho số suất được hưởng. */
+    private static List<PricedPart> split(VariantSnapshot v, int qty, DealPrice deal, boolean flashOk) {
+        long base = flashOk ? v.flashPrice() : v.price();
+        int dealQty = deal == null || deal.unitPrice() >= base ? 0 : Math.min(deal.units(), qty);
+        List<PricedPart> parts = new ArrayList<>();
+        if (dealQty > 0) parts.add(new PricedPart(deal.unitPrice(), dealQty, false, deal));
+        if (qty > dealQty) parts.add(new PricedPart(base, qty - dealQty, flashOk, null));
+        return parts;
+    }
+
+    private List<ItemRequest> resolveItems(UUID cartId, List<String> selectedSkus, List<ItemRequest> items) {
         List<ItemRequest> list = items != null && !items.isEmpty() ? items
-                : cartId != null ? carts.itemsOf(cartId) : List.of();
+                : cartId != null ? selected(carts.itemsOf(cartId), selectedSkus) : List.of();
         if (list.isEmpty()) throw ApiException.badRequest("Đơn hàng không có sản phẩm");
         if (list.size() > CartService.MAX_LINES) throw ApiException.badRequest("Tối đa " + CartService.MAX_LINES + " dòng");
+        return list;
+    }
+
+    private static List<ItemRequest> selected(List<ItemRequest> cart, List<String> skus) {
+        if (skus == null) return cart;
+        Set<String> wanted = skus.stream().map(s -> s.trim().toUpperCase()).collect(Collectors.toSet());
+        List<ItemRequest> list = cart.stream().filter(i -> wanted.contains(i.sku())).toList();
+        if (list.size() != wanted.size()) throw ApiException.unprocessable("Giỏ hàng đã thay đổi, vui lòng kiểm tra lại các món đã chọn");
         return list;
     }
 

@@ -1,4 +1,5 @@
 // Giỏ hàng: chỉ giữ cartId (UUID) trong localStorage, dữ liệu thật nằm ở API.
+import { selectSku } from "./cartSelection";
 import { track } from "./track";
 
 const KEY = "perfume_cart_id";
@@ -6,6 +7,15 @@ const KEY = "perfume_cart_id";
 export interface CartLine {
   sku: string; name: string; productSlug: string; brandSlug: string; imageUrl?: string;
   unitPrice: number; listPrice: number; flashSale: boolean; qty: number; available: number; sellable: boolean; lineTotal: number;
+}
+/** Một SKU có thể có 2 dòng: phần được giá deal (có dealName) và phần giá thường. */
+export interface QuoteLine {
+  sku: string; name: string; imageUrl?: string; unitPrice: number; listPrice: number; flashSale: boolean; dealName?: string;
+  qty: number; available: number; lineTotal: number;
+}
+export interface Quote {
+  items: QuoteLine[]; subtotal: number; discount: number; couponCode?: string; couponError?: string;
+  shippingFee: number; total: number; freeShippingThreshold: number;
 }
 export interface Cart { cartId: string; items: CartLine[]; subtotal: number; totalQty: number }
 
@@ -42,6 +52,7 @@ export async function addToCart(sku: string, qty: number): Promise<Cart> {
   const cart = await json<Cart>(await fetch(`/api/v1/cart/${id}/items`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sku, qty }),
   }));
+  selectSku(sku);
   changed();
   track("ADD_TO_CART");
   return cart;

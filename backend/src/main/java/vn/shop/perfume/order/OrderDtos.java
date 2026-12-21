@@ -16,7 +16,9 @@ public final class OrderDtos {
                                  @Size(max = 120) String district,
                                  @NotBlank @Size(max = 120) String province) {}
 
+    /** selectedSkus: chỉ đặt các món này trong giỏ cartId (món còn lại giữ trong giỏ); null = cả giỏ. */
     public record PlaceOrderRequest(UUID cartId,
+                                    @Size(max = 20) List<@NotBlank String> selectedSkus,
                                     @Size(max = 20) List<@Valid ItemRequest> items,
                                     @NotBlank @Size(max = 120) String customerName,
                                     @NotBlank @Pattern(regexp = "^(0|\\+84)[0-9]{9}$", message = "Số điện thoại không hợp lệ") String customerPhone,
@@ -26,11 +28,12 @@ public final class OrderDtos {
                                     @NotNull PaymentMethod paymentMethod,
                                     @Size(max = 40) String couponCode) {}
 
-    public record QuoteRequest(UUID cartId, @Size(max = 20) List<@Valid ItemRequest> items,
+    public record QuoteRequest(UUID cartId, @Size(max = 20) List<@NotBlank String> selectedSkus, @Size(max = 20) List<@Valid ItemRequest> items,
                                @Size(max = 40) String couponCode, String customerPhone) {}
 
+    /** Một SKU có thể có 2 dòng: phần được giá deal (dealName khác null) và phần giá thường. */
     public record QuoteLine(String sku, String name, String imageUrl, String productSlug, String brandSlug,
-                            long unitPrice, long listPrice, boolean flashSale, int qty, int available, long lineTotal) {}
+                            long unitPrice, long listPrice, boolean flashSale, String dealName, int qty, int available, long lineTotal) {}
 
     public record Quote(List<QuoteLine> items, long subtotal, long discount, String couponCode, String couponError,
                         long shippingFee, long total, long freeShippingThreshold) {}

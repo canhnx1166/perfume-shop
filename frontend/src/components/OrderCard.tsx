@@ -42,7 +42,7 @@ export default function OrderCard({ o, actions }: { o: OrderView; actions?: Reac
       </div>
       <Timeline o={o} />
       {o.items.map((i) => (
-        <div key={i.sku} className="co-row">
+        <div key={`${i.sku}-${i.unitPrice}`} className="co-row">
           <span className="grow">{i.productName} <span className="muted">× {i.qty}</span></span>
           <span>{i.listPrice && i.listPrice > i.unitPrice && <s className="muted small">{formatVnd(i.listPrice)} </s>}{formatVnd(i.lineTotal)}</span>
         </div>
