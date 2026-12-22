@@ -126,6 +126,33 @@ services:
     ports: ["127.0.0.1:5678:5678"]
     restart: unless-stopped
 
+  # Tùy chọn (docker compose -f docker-compose.infra.yml --profile kafka up -d kafka), backend đặt KAFKA_ENABLED=true.
+  # Bản native (GraalVM) để tốn ít RAM, chỉ hợp dev. Một node, không sao lưu: volume hỏng là mất bản tin.
+  # Quảng bá địa chỉ localhost nên chỉ backend chạy trực tiếp trên máy dùng được, chưa dùng được từ minikube/Docker.
+  kafka:
+    image: apache/kafka-native:4.4.0
+    profiles: ["kafka"]
+    user: "0"          # dev: ghi vào volume không cần chown
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://localhost:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      # Backend chỉ tạo topic lúc khởi động; Kafka bật sau backend thì broker tự tạo với cùng số partition
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: "3"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: "168"   # bản tin có tên + SĐT khách, chỉ giữ 7 ngày
+    volumes: [kafka-data:/var/lib/kafka/data]
+    ports: ["127.0.0.1:9092:9092"]
+    mem_limit: 512m
+
   # Chỉ dùng khi giả lập sự cố (docker compose -f docker-compose.infra.yml --profile chaos up -d payment-stub):
   # backend chạy PAYMENT_PROVIDER=payos, PAYOS_ENDPOINT=http://localhost:9099 -> adapter PayOS thật + circuit breaker thật.
   # Đổi trạng thái bằng scripts/chaos-demo.ps1: ok | error (HTTP 500) | dừng container (không kết nối được).
@@ -149,3 +176,4 @@ volumes:
   alloy-data: {}
   tempo-data: {}
   n8n-data: {}
+  kafka-data: {}

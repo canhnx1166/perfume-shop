@@ -218,7 +218,8 @@ Phong cách tối giản, nhiều khoảng trắng: nền ngà, chữ nâu espre
 | Spring Modulith Event Publication Registry | Outbox: sự kiện đơn hàng/kho lưu bảng `event_publication`, gửi lại sau khi khởi động lại | `@ApplicationModuleListener` ở `reporting`, `inventory`, `integration` |
 | ShedLock (JDBC) | Job chỉ chạy trên 1 instance: dọn giỏ, hủy đơn quá hạn thanh toán, làm mới cache dashboard | bảng `shedlock` |
 | RestClient / HTTP Interface | VNPay (ký HMAC-SHA512), MoMo, PayOS (HMAC-SHA256), webhook n8n | `payment/*Gateway`, `integration/N8nOrderWebhook`; `PAYMENT_PROVIDER=none` mặc định |
-| Resilience4j | Circuit breaker `payment`, `n8n` + retry `n8n` | `resilience4j.*` trong `application.yml` |
+| Apache Kafka (tùy chọn, mặc định tắt) | Sự kiện đơn hàng/kho: outbox → topic `perfume.shop-events` → consumer → n8n; lỗi kéo dài thì vào topic `-dlt` | `integration/Kafka*`, `KAFKA_ENABLED=true`, xem mục "Kafka" |
+| Resilience4j | Circuit breaker `payment`, `n8n`, `kafka` + retry `n8n` | `resilience4j.*` trong `application.yml` |
 | springdoc-openapi | Swagger UI `/swagger-ui.html`, `/v3/api-docs` | |
 | ProblemDetail (RFC 9457) | Mọi lỗi trả `application/problem+json` có `title/status/detail/instance` | `shared/GlobalExceptionHandler` |
 | MapStruct | Entity → DTO cho catalog, đơn hàng (lỗi build nếu quên map field) | `catalog/CatalogMapper`, `order/OrderMapper` |
@@ -228,6 +229,27 @@ Phong cách tối giản, nhiều khoảng trắng: nền ngà, chữ nâu espre
 | OpenTelemetry (Micrometer Tracing) | traceId/spanId trong log; gửi span OTLP khi `OTEL_TRACES_ENABLED=true` | `management.tracing.*` |
 | Giả lập sự cố + k6 | Tạo lỗi trên hệ thống thật để kiểm tra giám sát (chỉ dev) | mục "Giả lập sự cố", `chaos/`, `loadtest/` |
 | JUnit 5, Mockito, Testcontainers, Modulith test, RestAssured | Test tích hợp với Postgres 17/Redis/MinIO thật, kịch bản module, hợp đồng API | `backend/src/test` |
+
+## Kafka (tùy chọn)
+
+Tắt (mặc định): `đặt đơn → event_publication → n8n`. Bật: `đặt đơn → event_publication → Kafka → consumer → n8n`.
+Đặt đơn không chờ Kafka trong cả hai trường hợp.
+
+```powershell
+docker compose -f docker-compose.infra.yml --profile kafka up -d kafka
+```
+
+Đặt `KAFKA_ENABLED=true` trong `.env` rồi chạy lại backend (IntelliJ). Xem bản tin:
+
+```powershell
+docker run --rm --network container:perfume-infra-kafka-1 apache/kafka:4.4.0 /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic perfume.shop-events --from-beginning
+```
+
+- Kafka ngừng: sự kiện ở lại `event_publication` (status `FAILED`), được gửi lại sau khoảng 1–2 phút khi Kafka chạy lại.
+- n8n ngừng: consumer thử lại giãn dần tối đa khoảng 10 phút, sau đó bản tin vào `perfume.shop-events-dlt`. Chưa có nút gửi lại từ topic này.
+- Giao "ít nhất một lần": hiếm khi thông báo bị trùng; khi phải gửi lại thì thứ tự sự kiện của một đơn có thể đảo.
+- Bản tin có tên và SĐT khách, broker không mật khẩu: chỉ mở trên 127.0.0.1, giữ 7 ngày.
+- Chưa nối được từ minikube hay `docker-compose.app.yml` vì broker quảng bá địa chỉ `localhost:9092`. `scripts\k8s.cmd up` chép `.env` vào cụm, nên đặt lại `KAFKA_ENABLED=false` trước khi chạy lệnh đó, nếu không pod sẽ không gửi được thông báo.
 
 ## Hạ tầng Docker (Redis, MinIO, Prometheus, Grafana)
 

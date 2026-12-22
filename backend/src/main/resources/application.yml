@@ -39,6 +39,24 @@ spring:
   # caffeine (mặc định, trong bộ nhớ) | redis
   cache:
     type: ${CACHE_TYPE:caffeine}
+  # Chỉ dùng khi KAFKA_ENABLED=true (app.kafka.enabled). Hạn chờ ngắn để Kafka tắt không làm treo ứng dụng.
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      operation-timeout: 5s
+      properties:
+        "[default.api.timeout.ms]": 5000
+        "[request.timeout.ms]": 5000
+    producer:
+      acks: all
+      properties:
+        "[max.block.ms]": 5000
+        "[request.timeout.ms]": 5000
+        "[delivery.timeout.ms]": 10000
+    consumer:
+      auto-offset-reset: earliest
+    properties:
+      "[reconnect.backoff.max.ms]": 30000
   modulith:
     events:
       # bảng event_publication tạo bằng Flyway V4, không để Modulith tự tạo
@@ -138,6 +156,14 @@ app:
   n8n:
     webhook-url: ${N8N_WEBHOOK_URL:}
     secret: ${N8N_WEBHOOK_SECRET:}
+  # Kafka: bật thì sự kiện đi outbox -> Kafka -> consumer -> n8n; tắt (mặc định) thì outbox -> n8n như cũ
+  kafka:
+    enabled: ${KAFKA_ENABLED:false}
+    topic: perfume.shop-events
+    resubmit-interval: PT1M
+    resubmit-min-age: PT1M
+    retry-initial: PT1S
+    retry-max-elapsed: PT10M   # quá thời gian này thì chuyển sang topic perfume.shop-events-dlt
   # Tài khoản Basic cho Prometheus trong Docker đọc /actuator/prometheus (để trống = tắt)
   metrics:
     scrape-user: ${METRICS_USER:prometheus}
@@ -156,6 +182,11 @@ resilience4j:
         minimum-number-of-calls: 5
         failure-rate-threshold: 50
         wait-duration-in-open-state: 60s
+      kafka:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
   retry:
     instances:
       n8n:
