@@ -227,6 +227,7 @@ Phong cách tối giản, nhiều khoảng trắng: nền ngà, chữ nâu espre
 | Apache POI, OpenPDF | Xuất báo cáo doanh thu Excel/PDF (font tiếng Việt) trên dashboard | `reporting/RevenueReportExporter` |
 | Actuator, Micrometer, Prometheus, Grafana | `/actuator/prometheus` (localhost, ADMIN hoặc Basic `prometheus`), dashboard Grafana dựng sẵn | `auth/MetricsAccess`, `infra/` |
 | OpenTelemetry (Micrometer Tracing) | traceId/spanId trong log; gửi span OTLP khi `OTEL_TRACES_ENABLED=true` | `management.tracing.*` |
+| Spring AI MCP server | Trợ lý AI hỏi số liệu shop, chỉ đọc, không kèm thông tin khách; mặc định tắt | `assistant/`, `MCP_ENABLED`, `MCP_API_KEY`, `docs/TRO-LY-AI-MCP.md` |
 | Giả lập sự cố + k6 | Tạo lỗi trên hệ thống thật để kiểm tra giám sát (chỉ dev) | mục "Giả lập sự cố", `chaos/`, `loadtest/` |
 | JUnit 5, Mockito, Testcontainers, Modulith test, RestAssured | Test tích hợp với Postgres 17/Redis/MinIO thật, kịch bản module, hợp đồng API | `backend/src/test` |
 
