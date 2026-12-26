@@ -29,6 +29,7 @@ Không ghi mật khẩu thật ở đây. Mật khẩu nằm trong `.env` (sinh 
 | MinIO API (S3) | http://localhost:9000 | 9000 | `MINIO_ROOT_USER` (mặc định `perfume-admin`) / `MINIO_ROOT_PASSWORD` | Lưu ảnh sản phẩm, bucket `perfume-images` (backend tự tạo) |
 | MinIO Console | http://localhost:9001 | 9001 | như trên | Giao diện xem bucket, file |
 | n8n | http://localhost:5678 | 5678 | Tài khoản owner tạo lần đầu mở; `N8N_WEBHOOK_SECRET` | Tự động hóa: nhận sự kiện đơn hàng, gửi Telegram/Gmail |
+| Kafka UI (tùy chọn) | http://localhost:8085 | 8085 | Không đăng nhập, chỉ xem | Xem topic, sự kiện đơn hàng, consumer group |
 | Webhook n8n | http://localhost:5678/webhook/perfume-orders | 5678 | header `X-Webhook-Secret` = `N8N_WEBHOOK_SECRET` | Backend gửi `order.placed/paid/cancelled` |
 | Payment stub (chaos) | http://localhost:9099 | 9099 | profile `chaos`, `scripts/chaos-demo.ps1` | Giả lập cổng PayOS lỗi để thử circuit breaker |
 

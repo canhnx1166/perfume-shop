@@ -245,11 +245,20 @@ docker compose -f docker-compose.infra.yml --profile kafka up -d kafka
 docker run --rm --network container:perfume-infra-kafka-1 apache/kafka:4.4.0 /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic perfume.shop-events --from-beginning
 ```
 
+Hoặc xem trên web bằng Kafka UI, http://localhost:8085 (cụm `perfume-shop` → Topics → `perfume.shop-events` → Messages):
+
+```powershell
+docker compose -f docker-compose.infra.yml --profile kafka up -d kafka kafka-ui
+docker compose -f docker-compose.infra.yml --profile kafka stop kafka-ui   # xem xong thì tắt, đỡ khoảng 300 MB RAM
+```
+
+Kafka UI chỉ cho xem (READONLY) và không có đăng nhập, nên chỉ mở trên 127.0.0.1.
+
 - Kafka ngừng: sự kiện ở lại `event_publication` (status `FAILED`), được gửi lại sau khoảng 1–2 phút khi Kafka chạy lại.
 - n8n ngừng: consumer thử lại giãn dần tối đa khoảng 10 phút, sau đó bản tin vào `perfume.shop-events-dlt`. Chưa có nút gửi lại từ topic này.
 - Giao "ít nhất một lần": hiếm khi thông báo bị trùng; khi phải gửi lại thì thứ tự sự kiện của một đơn có thể đảo.
 - Bản tin có tên và SĐT khách, broker không mật khẩu: chỉ mở trên 127.0.0.1, giữ 7 ngày.
-- Chưa nối được từ minikube hay `docker-compose.app.yml` vì broker quảng bá địa chỉ `localhost:9092`. `scripts\k8s.cmd up` chép `.env` vào cụm, nên đặt lại `KAFKA_ENABLED=false` trước khi chạy lệnh đó, nếu không pod sẽ không gửi được thông báo.
+- Chưa nối được từ minikube. Container cùng mạng `perfume-infra_default` dùng `kafka:29092` (`docker-compose.app.yml` chưa thử). `scripts\k8s.cmd up` chép `.env` vào cụm, nên đặt lại `KAFKA_ENABLED=false` trước khi chạy lệnh đó, nếu không pod sẽ không gửi được thông báo.
 
 ## Hạ tầng Docker (Redis, MinIO, Prometheus, Grafana)
 
