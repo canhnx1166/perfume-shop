@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: delivery-service
+  main:
+    keep-alive: true
+  # Database riêng (file H2 trong delivery-service/data), không đụng PostgreSQL của shop
+  datasource:
+    url: ${DELIVERY_DB_URL:jdbc:h2:file:./data/delivery}
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        "[max.block.ms]": 5000
+        "[request.timeout.ms]": 5000
+        "[delivery.timeout.ms]": 10000
+    consumer:
+      group-id: delivery-service
+      auto-offset-reset: earliest
+
+delivery:
+  pickup-delay: ${DELIVERY_PICKUP_DELAY:PT30S}    # tạo vận đơn -> đang giao
+  transit-delay: ${DELIVERY_TRANSIT_DELAY:PT1M}   # đang giao -> đã giao

@@ -267,6 +267,26 @@ dựng bảng `order_event_stats`. Xem tại `GET /api/v1/admin/reports/kafka-sa
 docker run --rm --network container:perfume-infra-kafka-1 apache/kafka:4.4.0 /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --group perfume-sales-stats --topic perfume.shop-events --reset-offsets --to-earliest --execute
 ```
 
+**Giao hàng giả lập** (`delivery-service/`, ứng dụng riêng, database H2 riêng). Chỉ nhận **đơn thử**: đơn có `#giaothu` trong
+"Lời nhắn cho shop" (đổi bằng `SIMULATION_ORDER_TAG`). Đơn thật vẫn giao bằng tay như cũ.
+
+```
+đơn thử được xác nhận → perfume.delivery-requests → delivery-service tạo vận đơn
+đơn đổi trạng thái    ← perfume.delivery-updates  ← "đang giao" sau 30 giây, "đã giao" sau 1 phút nữa
+```
+
+```powershell
+mvn -f delivery-service/pom.xml spring-boot:run
+```
+
+- "Đã giao" tới trước "đang giao": shop đi bù bước đang giao (bước này trừ kho) rồi mới đã giao; tin tới muộn và tin trùng bị bỏ qua.
+- Đơn bị hủy: shop báo hủy vận đơn. Đơn vị giao hàng lỡ báo tiếp thì shop bỏ qua.
+- Đơn thử vẫn trừ kho thật, và đơn COD giao xong vẫn tính vào doanh thu.
+
+**Mời đánh giá sau khi giao**: `order.delivered` → lịch trong bảng `review_invites` → tới hạn phát `review.invite` → n8n gửi email cho khách.
+Mặc định chỉ mời đơn thử (2 phút sau khi giao). `REVIEW_INVITE_ALL_ORDERS=true` để mời khách thật sau 3 ngày (`REVIEW_INVITE_DELAY`).
+Đơn không có email hoặc khách đã đánh giá thì bỏ qua. Cần nạp workflow n8n một lần, xem `n8n/HUONG-DAN.md`.
+
 - Kafka ngừng: sự kiện ở lại `event_publication` (status `FAILED`), được gửi lại sau khoảng 1–2 phút khi Kafka chạy lại.
 - n8n ngừng: consumer thử lại giãn dần tối đa khoảng 10 phút, sau đó bản tin vào `perfume.shop-events-dlt`. Chưa có nút gửi lại từ topic này.
 - Giao "ít nhất một lần": hiếm khi thông báo bị trùng; khi phải gửi lại thì thứ tự sự kiện của một đơn có thể đảo.

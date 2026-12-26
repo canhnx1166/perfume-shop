@@ -1,0 +1,61 @@
+{
+  "id": "perfumeReview001",
+  "name": "Shop - gửi thư mời đánh giá",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "nodes": [
+    {
+      "id": "1d1b8a4e-0201-4c1a-9a00-000000000201",
+      "name": "Khi workflow khác gọi",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {},
+      "notes": "Nhận {to, subject, message}",
+      "notesInFlow": true
+    },
+    {
+      "id": "1d1b8a4e-0202-4c1a-9a00-000000000202",
+      "name": "Gmail tới khách (SMTP)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        260,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "={{ $env.SHOP_NOTIFY_EMAIL }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.message }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "notes": "Chọn credential SMTP Gmail có sẵn. Gửi tới email KHÁCH",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Khi workflow khác gọi": {
+      "main": [
+        [
+          {
+            "node": "Gmail tới khách (SMTP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {}
+}

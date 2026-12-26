@@ -3,6 +3,7 @@ package vn.shop.perfume.integration;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +21,9 @@ import vn.shop.perfume.order.OrderEvents.OrderCancelled;
 import vn.shop.perfume.order.OrderEvents.OrderPaid;
 import vn.shop.perfume.order.OrderEvents.OrderPaymentFailed;
 import vn.shop.perfume.order.OrderEvents.OrderPlaced;
+import vn.shop.perfume.order.OrderEvents.OrderStatusChanged;
+import vn.shop.perfume.order.OrderStatus;
+import vn.shop.perfume.review.ReviewInviteDue;
 
 /**
  * Phát sự kiện đơn hàng / hàng sắp hết lên Kafka sau khi transaction commit, dùng event_publication làm outbox:
@@ -67,6 +71,16 @@ class KafkaEventPublisher {
     @Async
     @TransactionalEventListener
     void on(OrderCancelled e) throws Exception { publish("order.cancelled", e.code(), e); }
+
+    @Async
+    @TransactionalEventListener
+    void on(OrderStatusChanged e) throws Exception {
+        if (e.to() == OrderStatus.DELIVERED) publish("order.delivered", e.code(), Map.of("code", e.code()));
+    }
+
+    @Async
+    @TransactionalEventListener
+    void on(ReviewInviteDue e) throws Exception { publish("review.invite", e.code(), e); }
 
     @Async
     @TransactionalEventListener

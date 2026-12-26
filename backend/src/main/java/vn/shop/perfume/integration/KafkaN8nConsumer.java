@@ -25,6 +25,8 @@ class KafkaN8nConsumer {
     @KafkaListener(id = "perfume-n8n", topics = "${app.kafka.topic}")
     void on(ConsumerRecord<String, String> rec) {
         JsonNode message = json.readTree(rec.value());
-        n8n.send(message.path("event").asString(), rec.key(), message.path("data"));
+        String event = message.path("event").asString();
+        if ("order.delivered".equals(event)) return;   // chỉ dành cho lịch mời đánh giá, n8n không cần
+        n8n.send(event, rec.key(), message.path("data"));
     }
 }

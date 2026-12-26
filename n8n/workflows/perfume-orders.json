@@ -230,6 +230,29 @@
               },
               "renameOutput": true,
               "outputKey": "Thanh toán lỗi"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "rreview.invite",
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "review.invite",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Mời đánh giá"
             }
           ]
         },
@@ -409,6 +432,62 @@
       },
       "notes": "Gọi workflow con 'Shop - gửi thông báo' (Telegram + Gmail). Credential chỉ cần cài ở workflow con.",
       "notesInFlow": true
+    },
+    {
+      "id": "1d1b8a4e-0012-4c1a-9a00-000000000012",
+      "name": "Thư mời đánh giá",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        750
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a121",
+              "name": "to",
+              "type": "string",
+              "value": "={{ $json.body.data.email }}"
+            },
+            {
+              "id": "a122",
+              "name": "subject",
+              "type": "string",
+              "value": "=Bạn thấy đơn {{ $json.body.data.code }} thế nào?"
+            },
+            {
+              "id": "a123",
+              "name": "message",
+              "type": "string",
+              "value": "=Chào {{ $json.body.data.customerName }},\n\nCảm ơn bạn đã mua: {{ ($json.body.data.products || []).join(', ') }}.\nNếu có một phút, bạn đánh giá giúp shop tại đây (nhập số điện thoại đã đặt hàng):\n{{ $json.body.data.link }}\n\nCảm ơn bạn!"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Soạn thư gửi KHÁCH",
+      "notesInFlow": true
+    },
+    {
+      "id": "1d1b8a4e-0013-4c1a-9a00-000000000013",
+      "name": "Gửi thư cho khách",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1140,
+        750
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": "perfumeReview001",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "notes": "Gọi workflow con 'Shop - gửi thư mời đánh giá'",
+      "notesInFlow": true
     }
   ],
   "connections": {
@@ -488,6 +567,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Thư mời đánh giá",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -540,6 +626,17 @@
         [
           {
             "node": "Gửi thông báo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Thư mời đánh giá": {
+      "main": [
+        [
+          {
+            "node": "Gửi thư cho khách",
             "type": "main",
             "index": 0
           }

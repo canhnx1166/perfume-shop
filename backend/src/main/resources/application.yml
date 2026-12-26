@@ -169,6 +169,16 @@ app:
     scrape-user: ${METRICS_USER:prometheus}
     scrape-password: ${METRICS_PASSWORD:}
 
+  # Đơn có thẻ này trong "Lời nhắn cho shop" là đơn thử: được giao cho delivery-service/ giả lập. Để trống = tắt.
+  simulation:
+    order-tag: "${SIMULATION_ORDER_TAG:#giaothu}"
+  # Mời đánh giá sau khi giao (cần Kafka + n8n). Mặc định chỉ đơn thử, KHÔNG gửi email cho khách thật.
+  review-invite:
+    all-orders: ${REVIEW_INVITE_ALL_ORDERS:false}
+    delay: ${REVIEW_INVITE_DELAY:P3D}
+    test-delay: ${REVIEW_INVITE_TEST_DELAY:PT2M}   # đơn thử thì mời sớm để khỏi chờ
+    check-interval: PT1M
+
 resilience4j:
   circuitbreaker:
     instances:

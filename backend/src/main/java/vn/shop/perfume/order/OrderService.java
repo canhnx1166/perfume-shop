@@ -407,6 +407,25 @@ public class OrderService {
         return applyTransition(o, next, note, actor);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<String> noteOf(String code) {
+        return orders.findByCode(code).map(o -> o.getNote() == null ? "" : o.getNote());
+    }
+
+    /**
+     * Đơn vị giao hàng báo SHIPPING / DELIVERED. Trả về false nếu tin không làm đổi gì: trùng, tới muộn, đơn đã hủy.
+     * "Đã giao" tới trước "đang giao" thì đi bù bước SHIPPING rồi mới DELIVERED, vì kho chỉ trừ ở bước SHIPPING.
+     */
+    @Transactional
+    public boolean applyDelivery(String code, OrderStatus target, String note) {
+        if (target != OrderStatus.SHIPPING && target != OrderStatus.DELIVERED) throw new IllegalArgumentException("" + target);
+        Order o = orders.lockByCode(code).orElseThrow(() -> ApiException.notFound("Đơn " + code));
+        OrderStatus before = o.getStatus();
+        if (o.getStatus() == OrderStatus.CONFIRMED) applyTransition(o, OrderStatus.SHIPPING, note, "giao hàng");
+        if (target == OrderStatus.DELIVERED && o.getStatus() == OrderStatus.SHIPPING) applyTransition(o, target, note, "giao hàng");
+        return o.getStatus() != before;
+    }
+
     private OrderView applyTransition(Order o, OrderStatus next, String note, String actor) {
         OrderStatus from = o.getStatus();
         if (!from.canMoveTo(next)) throw ApiException.conflict("Không thể chuyển đơn từ " + from + " sang " + next);
