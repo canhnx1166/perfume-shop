@@ -1,5 +1,6 @@
 package vn.shop.perfume.order;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -12,9 +13,9 @@ public final class OrderEvents {
 
     public record Line(String sku, String name, int qty, long unitPrice) {}
 
-    /** Khách vừa đặt đơn thành công. */
+    /** Khách vừa đặt đơn thành công. placedAt: giờ đặt thật, khác giờ gửi tin khi phải gửi lại (null ở sự kiện cũ). */
     public record OrderPlaced(String code, String customerName, String customerPhone, long total, String couponCode,
-                              PaymentMethod paymentMethod, List<Line> items) {}
+                              PaymentMethod paymentMethod, List<Line> items, Instant placedAt) {}
 
     /** Đơn bị hủy (khách, nhân viên hoặc job quá hạn thanh toán). */
     public record OrderCancelled(String code, String reason, String by) {}

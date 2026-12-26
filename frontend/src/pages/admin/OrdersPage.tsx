@@ -14,6 +14,9 @@ const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string }[]>> =
   SHIPPING: [{ to: "DELIVERED", label: "Đã giao + thu tiền" }],
 };
 
+/** Cảnh báo từ risk-service (Kafka); chỉ để tham khảo, không tự hủy đơn. */
+type OrderAlert = { orderCode: string; rule: string; orderCount: number; windowMinutes: number };
+
 export default function AdminOrders() {
   const [tab, setTab] = useState<OrderStatus | "">("");
   const [q, setQ] = useState("");
@@ -22,6 +25,7 @@ export default function AdminOrders() {
   const [page, setPage] = useState<Page<OrderView> | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [err, setErr] = useState<string | null>(null);
+  const [alerts, setAlerts] = useState<OrderAlert[]>([]);
 
   useEffect(() => {
     const u = new URLSearchParams(location.search);
@@ -36,6 +40,7 @@ export default function AdminOrders() {
     if (query) params.set("q", query);
     api<Page<OrderView>>(`/admin/orders?${params}`).then(setPage).catch((e) => setErr(e.message));
     api<Record<string, number>>("/admin/orders/counts").then(setCounts).catch(() => {});
+    api<OrderAlert[]>("/admin/order-alerts").then(setAlerts).catch(() => {});
   }, [tab, p, query]);
   useEffect(load, [load]);
 
@@ -71,6 +76,20 @@ export default function AdminOrders() {
         ))}
       </div>
       <Alerts err={err} />
+      {alerts.length > 0 && (
+        <section className="panel" aria-label="Đơn cần kiểm tra">
+          <h2>Đơn cần kiểm tra ({alerts.length})</h2>
+          <p className="small muted">Nên gọi khách trước khi xác nhận. Hệ thống không tự hủy đơn.</p>
+          <ul>
+            {alerts.map((a) => (
+              <li key={a.orderCode + a.rule}>
+                <button className="link" onClick={() => { setTab(""); setP(0); setQ(a.orderCode); setQuery(a.orderCode); }}>{a.orderCode}</button>
+                {" "}đơn COD thứ {a.orderCount} cùng số điện thoại trong {a.windowMinutes} phút
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {!page && <Loading />}
       {page?.content.length === 0 && <section className="panel"><EmptyState title="Không có đơn hàng">{query ? "Không tìm thấy đơn phù hợp." : "Chưa có đơn ở trạng thái này."}</EmptyState></section>}
       {page?.content.map((o) => (

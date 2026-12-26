@@ -181,7 +181,7 @@ public class OrderService {
         // Lưu vào event_publication cùng transaction; listener (n8n, báo cáo...) chạy sau khi commit
         events.publishEvent(new OrderEvents.OrderPlaced(order.getCode(), order.getCustomerName(), order.getCustomerPhone(),
                 order.getTotal(), order.getCouponCode(), order.getPaymentMethod(), order.getItems().stream()
-                .map(i -> new OrderEvents.Line(i.getSkuSnapshot(), i.getProductNameSnapshot(), i.getQty(), i.getUnitPrice())).toList()));
+                .map(i -> new OrderEvents.Line(i.getSkuSnapshot(), i.getProductNameSnapshot(), i.getQty(), i.getUnitPrice())).toList(), order.getCreatedAt()));
         return toView(order);
     }
 

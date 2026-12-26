@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: risk-service
+  main:
+    keep-alive: true
+  # Database riêng (file H2 trong risk-service/data), không đụng PostgreSQL của shop
+  datasource:
+    url: ${RISK_DB_URL:jdbc:h2:file:./data/risk}
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        "[max.block.ms]": 5000
+        "[request.timeout.ms]": 5000
+        "[delivery.timeout.ms]": 10000
+    consumer:
+      group-id: risk-service
+      auto-offset-reset: earliest
+
+risk:
+  # Từ threshold đơn COD cùng số điện thoại trong khoảng window thì cảnh báo
+  threshold: ${RISK_THRESHOLD:3}
+  window: ${RISK_WINDOW:PT10M}

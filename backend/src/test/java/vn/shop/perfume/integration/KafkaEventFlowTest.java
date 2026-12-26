@@ -100,7 +100,7 @@ class KafkaEventFlowTest {
     void placeOrder(String code) {
         new TransactionTemplate(txm).executeWithoutResult(tx -> events.publishEvent(
                 new OrderEvents.OrderPlaced(code, "Nguyễn Văn A", "0900000000", 1_250_000, null, PaymentMethod.COD,
-                        List.of(new OrderEvents.Line("SKU-1", "Nước hoa thử", 1, 1_250_000)))));
+                        List.of(new OrderEvents.Line("SKU-1", "Nước hoa thử", 1, 1_250_000)), null)));
     }
 
     long publications(String code, String condition) {

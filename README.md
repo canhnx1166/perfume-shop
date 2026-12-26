@@ -287,6 +287,19 @@ mvn -f delivery-service/pom.xml spring-boot:run
 Mặc định chỉ mời đơn thử (2 phút sau khi giao). `REVIEW_INVITE_ALL_ORDERS=true` để mời khách thật sau 3 ngày (`REVIEW_INVITE_DELAY`).
 Đơn không có email hoặc khách đã đánh giá thì bỏ qua. Cần nạp workflow n8n một lần, xem `n8n/HUONG-DAN.md`.
 
+**Cảnh báo đơn bất thường** (`risk-service/`, ứng dụng riêng, database H2 riêng): đọc `perfume.shop-events` bằng group `risk-service`.
+Từ 3 đơn COD cùng số điện thoại trong 10 phút (`RISK_THRESHOLD`, `RISK_WINDOW`) thì gửi cảnh báo vào `perfume.order-alerts`;
+shop đọc bằng group `perfume-order-alerts` và hiện ở đầu trang quản trị Đơn hàng.
+
+```powershell
+mvn -f risk-service/pom.xml spring-boot:run
+```
+
+- Chỉ cảnh báo, không tự hủy hay chặn đơn. Áp dụng cho mọi đơn COD, kể cả đơn thật, vì không đổi gì trên đơn.
+- Tính theo giờ đặt đơn, nên tin tới muộn, tới dồn hoặc sai thứ tự không gây báo nhầm hay bỏ sót.
+- Không lưu số điện thoại, chỉ lưu mã băm và tự xóa sau 1 ngày. Mã băm của số điện thoại vẫn dò ngược được, nên đừng coi là ẩn danh hoàn toàn.
+- Đổi số điện thoại là lách được. Khách thật đặt nhiều đơn liền cũng bị báo, nên hãy gọi xác nhận trước khi hủy.
+
 - Kafka ngừng: sự kiện ở lại `event_publication` (status `FAILED`), được gửi lại sau khoảng 1–2 phút khi Kafka chạy lại.
 - n8n ngừng: consumer thử lại giãn dần tối đa khoảng 10 phút, sau đó bản tin vào `perfume.shop-events-dlt`. Chưa có nút gửi lại từ topic này.
 - Giao "ít nhất một lần": hiếm khi thông báo bị trùng; khi phải gửi lại thì thứ tự sự kiện của một đơn có thể đảo.
