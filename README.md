@@ -254,6 +254,19 @@ docker compose -f docker-compose.infra.yml --profile kafka stop kafka-ui   # xem
 
 Kafka UI chỉ cho xem (READONLY) và không có đăng nhập, nên chỉ mở trên 127.0.0.1.
 
+**Consumer thứ hai, thống kê bán hàng** (`reporting/SalesStatsConsumer`, group `perfume-sales-stats`) đọc cùng topic và
+dựng bảng `order_event_stats`. Xem tại `GET /api/v1/admin/reports/kafka-sales?days=7` (cần đăng nhập ADMIN/STAFF, có trong Swagger).
+
+- Group riêng nên có vị trí đọc riêng: n8n lỗi không làm thống kê chậm theo.
+- Mỗi đơn một dòng, sự kiện chỉ điền phần của nó, nên nhận trùng hoặc sai thứ tự không làm sai số.
+- Ngày tính theo giờ bản tin vào Kafka. Đơn COD không phát `order.paid` nên cột `paid` chỉ gồm thanh toán online/chuyển khoản.
+- Đây là bản dựng để học và đối chiếu, dashboard vẫn đọc bảng `orders`. Đơn đặt trước khi bật Kafka không có ở đây.
+- Dựng lại từ đầu: tắt backend, chạy lệnh dưới, bật lại backend (chỉ lấy được bản tin trong 7 ngày gần nhất).
+
+```powershell
+docker run --rm --network container:perfume-infra-kafka-1 apache/kafka:4.4.0 /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --group perfume-sales-stats --topic perfume.shop-events --reset-offsets --to-earliest --execute
+```
+
 - Kafka ngừng: sự kiện ở lại `event_publication` (status `FAILED`), được gửi lại sau khoảng 1–2 phút khi Kafka chạy lại.
 - n8n ngừng: consumer thử lại giãn dần tối đa khoảng 10 phút, sau đó bản tin vào `perfume.shop-events-dlt`. Chưa có nút gửi lại từ topic này.
 - Giao "ít nhất một lần": hiếm khi thông báo bị trùng; khi phải gửi lại thì thứ tự sự kiện của một đơn có thể đảo.
