@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, getAuth, setAuth } from "@/lib/auth";
+import PasskeyPanel from "@/components/PasskeyPanel";
 
 interface Me { email: string; fullName: string; phone?: string; marketingConsent: boolean }
 
@@ -48,6 +49,7 @@ export default function ProfilePage() {
         {pwMsg && <p className="small">{pwMsg}</p>}
         <button className="outline">Đổi mật khẩu</button>
       </form>
+      <PasskeyPanel />
     </>
   );
 }

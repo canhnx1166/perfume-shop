@@ -95,6 +95,11 @@ app:
     allowed-origins: ${CORS_ORIGINS:http://localhost:3000}
   # Domain công khai của web, dùng để sinh URL tuyệt đối trong /sitemap.xml và /robots.txt
   site-url: ${SITE_URL:http://localhost:3000}
+  # Passkey (đăng nhập vân tay/khuôn mặt). Passkey gắn vĩnh viễn với tên miền rp-id: tạo ở localhost thì không dùng được
+  # trên tên miền thật, và đổi rp-id là khách phải tạo lại. rp-id để trống = host của origin đầu tiên. Ngoài localhost bắt buộc HTTPS.
+  passkey:
+    rp-id: ${PASSKEY_RP_ID:}
+    origins: ${PASSKEY_ORIGINS:${app.site-url}}
   # Thư mục lưu ảnh upload từ trang quản trị (phục vụ tại /uploads/**)
   upload-dir: ${UPLOAD_DIR:uploads}
   # local (ổ đĩa) | s3 (MinIO). Ảnh S3 có URL /media/... (frontend chuyển tiếp sang bucket: Vite proxy / nginx)
@@ -158,6 +163,9 @@ app:
     rules:
       - { name: login, method: POST, path: /api/v1/auth/login, capacity: 10, period: 1m }
       - { name: register, method: POST, path: /api/v1/auth/register, capacity: 5, period: 10m }
+      - { name: passkey-options, method: POST, path: /api/v1/auth/passkey/options, capacity: 20, period: 1m }
+      - { name: passkey-login, method: POST, path: /api/v1/auth/passkey/login, capacity: 10, period: 1m }
+      - { name: passkey-add, method: POST, path: /api/v1/me/passkeys/options, capacity: 10, period: 1m }
       - { name: orders, method: POST, path: /api/v1/orders, capacity: 10, period: 1m }
       - { name: checkout, method: POST, path: "/api/v1/payments/*/checkout", capacity: 10, period: 1m, uri: "/api/v1/payments/{code}/checkout" }
       - { name: review-comment, method: POST, path: "/api/v1/reviews/*/comments", capacity: 10, period: 10m, uri: "/api/v1/reviews/{id}/comments" }

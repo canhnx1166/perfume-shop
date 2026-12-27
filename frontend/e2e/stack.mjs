@@ -43,7 +43,7 @@ const env = {
   JWT_SECRET: "e2e-only-secret-0123456789abcdef0123456789abcdef",
   ADMIN_EMAIL: E2E.adminEmail, ADMIN_PASSWORD: E2E.adminPassword,
   APP_RATELIMIT_ENABLED: "false",
-  CORS_ORIGINS: "http://localhost:5179",
+  CORS_ORIGINS: "http://localhost:5179", PASSKEY_ORIGINS: "http://localhost:5179",
   UPLOAD_DIR: mkdtempSync(join(tmpdir(), "perfume-e2e-uploads-")),
   STORAGE_TYPE: "local", CACHE_TYPE: "caffeine",
   REDIS_PORT: "6", // không dùng Redis (rate limit/caches tự dùng bộ nhớ)

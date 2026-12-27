@@ -4,8 +4,8 @@ Hai lớp test, chạy độc lập, **không đụng dữ liệu thật** (DB r
 
 | Lớp | Công cụ | Vị trí | Số test | Lệnh |
 |---|---|---|---|---|
-| API / nghiệp vụ backend | JUnit 5 + Spring Boot Test + Testcontainers (PostgreSQL 17) | `backend/src/test` | 95 | `cd backend; mvn test` |
-| Giao diện (E2E) | Playwright (Chromium) | `frontend/e2e` | 33 | `cd frontend; npm run e2e` |
+| API / nghiệp vụ backend | JUnit 5 + Spring Boot Test + Testcontainers (PostgreSQL 17) | `backend/src/test` | 115 | `cd backend; mvn test` |
+| Giao diện (E2E) | Playwright (Chromium) | `frontend/e2e` | 34 | `cd frontend; npm run e2e` |
 
 Cần: Docker Desktop đang chạy, Java 21, Maven, Node 20.
 
@@ -46,6 +46,7 @@ Lưu ý: chế độ này tạo sản phẩm/đơn test thật trên môi trư�
 | Tra cứu đơn (mã + SĐT) | ShopApiIntegrationTest | shop-checkout: tra cứu đúng/sai SĐT |
 | Đánh giá có ảnh, khách vãng lai đánh giá, bình luận, lượt thích, admin ẩn | GuestReview, ShopApiIntegrationTest, FeatureCoverage | shop-checkout: đánh giá từ trang tra cứu, sao hiện trên trang SP |
 | Tài khoản: đăng ký, đăng nhập, refresh/đăng xuất, hồ sơ, đổi mật khẩu, địa chỉ, yêu thích, đơn của tôi, tự hủy đơn | ShopApiIntegrationTest, FeatureCoverage | shop-account (8 kịch bản) |
+| Passkey: thêm, đăng nhập, challenge một lần, sai origin, thiếu vân tay, xóa | PasskeyIntegrationTest (thiết bị giả lập webauthn4j) | shop-passkey (thiết bị ảo của Chromium) |
 | Phân quyền ADMIN / STAFF / khách | ApiContractRestAssured, FeatureCoverage | admin: chưa đăng nhập, tài khoản khách bị chặn |
 | Admin sản phẩm, biến thể, thương hiệu, danh mục, nốt hương, upload ảnh | ShopApiIntegrationTest, FeatureCoverage, ImageResizer | admin: tạo SP bằng form, xuất bản, tìm theo SKU |
 | Kho: nhập kho (giá vốn bình quân), điều chỉnh, sắp hết | ShopApiIntegrationTest, FeatureCoverage | admin: phiếu nhập làm tăng tồn |

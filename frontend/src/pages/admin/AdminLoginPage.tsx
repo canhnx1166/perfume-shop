@@ -2,7 +2,8 @@ import Link from "@/components/Link";
 import { useRouter } from "@/lib/router";
 import { useEffect, useState } from "react";
 import Icon from "@/components/Icon";
-import { login, logout } from "@/lib/auth";
+import { login, logout, type AuthUser } from "@/lib/auth";
+import { loginWithPasskey, passkeyError, passkeySupported } from "@/lib/passkey";
 import { useAuth } from "@/lib/useAuth";
 
 /** Đăng nhập riêng cho khu quản trị (không dùng giao diện đăng nhập của cửa hàng). Chỉ nhận ADMIN/STAFF. */
@@ -22,19 +23,22 @@ export default function AdminLoginPage() {
     if (user && (user.role === "ADMIN" || user.role === "STAFF")) router.replace(nextUrl());
   }, [user, router]);
 
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
+  async function run(signIn: () => Promise<AuthUser>) {
     setBusy(true); setErr(null);
     try {
-      const u = await login(String(f.get("email")), String(f.get("password")));
+      const u = await signIn();
       if (u.role !== "ADMIN" && u.role !== "STAFF") {
         await logout();
         setErr("Tài khoản này là tài khoản khách hàng, không có quyền vào trang quản trị.");
         return;
       }
       router.replace(nextUrl());
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setErr(passkeyError(e)); } finally { setBusy(false); }
+  }
+  function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    void run(() => login(String(f.get("email")), String(f.get("password"))));
   }
 
   return (
@@ -50,6 +54,7 @@ export default function AdminLoginPage() {
         <label>Mật khẩu<input name="password" type="password" required autoComplete="current-password" /></label>
         {err && <p className="admin-login-error" role="alert">{err}</p>}
         <button className="primary" disabled={busy}>{busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
+        {passkeySupported() && <button type="button" className="outline" disabled={busy} onClick={() => void run(loginWithPasskey)}>Dùng vân tay/khuôn mặt</button>}
         <Link className="admin-login-back" href="/"><Icon name="external" />Về cửa hàng</Link>
       </form>
     </div>

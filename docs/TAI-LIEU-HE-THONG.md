@@ -66,7 +66,7 @@ Công nghệ có trong `pom.xml` / `docker-compose.infra.yml` [Sự thật]; "L�
 
 | Module | Trách nhiệm |
 | --- | --- |
-| `auth` | Đăng nhập, JWT, refresh token, `AdminBootstrap`, `MetricsAccess` |
+| `auth` | Đăng nhập (mật khẩu, [Passkey](DANG-NHAP-PASSKEY.md)), JWT, refresh token, `AdminBootstrap`, `MetricsAccess` |
 | `catalog` | Brand, danh mục, sản phẩm, biến thể FULL/DECANT/TESTER, tìm kiếm, upload ảnh |
 | `customer` | Hồ sơ, đổi mật khẩu, địa chỉ, yêu thích |
 | `order` | Giỏ, báo giá, đặt đơn idempotent, trạng thái, `CartCleanupJob`, `PendingPaymentCanceller` |

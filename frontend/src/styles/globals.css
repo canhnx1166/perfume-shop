@@ -359,7 +359,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ---------- auth ---------- */
 .auth-page { display: grid; place-items: center; padding: 30px 0; }
-.auth-card { width: 100%; max-width: 400px; }
+.auth-card { width: 100%; max-width: 400px; } .auth-card .outline { margin-top: 10px; }
 .auth-card form { display: flex; flex-direction: column; gap: 12px; }
 
 /* ---------- admin ---------- */

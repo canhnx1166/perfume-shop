@@ -28,6 +28,7 @@
     <thumbnailator.version>0.4.21</thumbnailator.version>
     <bucket4j.version>8.23.0</bucket4j.version>
     <awssdk.version>2.60.0</awssdk.version>
+    <webauthn4j.version>0.31.11.RELEASE</webauthn4j.version>
     <spring-ai.version>2.1.1</spring-ai.version>
   </properties>
 
@@ -57,6 +58,8 @@
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-oauth2-resource-server</artifactId></dependency>
+    <!-- Passkey (WebAuthn): đăng nhập bằng vân tay/khuôn mặt, xem auth/PasskeyConfig -->
+    <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-webauthn</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-flyway</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>
     <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-database-postgresql</artifactId></dependency>
@@ -96,6 +99,8 @@
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-jpa-test</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-testcontainers</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-test</artifactId><scope>test</scope></dependency>
+    <!-- Thiết bị Passkey giả lập cho test, cùng phiên bản webauthn4j-core mà Spring Security kéo về -->
+    <dependency><groupId>com.webauthn4j</groupId><artifactId>webauthn4j-test</artifactId><version>${webauthn4j.version}</version><scope>test</scope></dependency>
     <dependency><groupId>org.springframework.modulith</groupId><artifactId>spring-modulith-starter-test</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers-postgresql</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers-kafka</artifactId><scope>test</scope></dependency>
