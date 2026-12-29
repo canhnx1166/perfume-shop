@@ -5,9 +5,9 @@ namespace: default
 resources: [app.yaml]
 images:
   - name: perfume-api
-    newTag: "603fd29b60ca"
+    newTag: "d06cc58de7ef"
   - name: perfume-web
-    newTag: "a7c5f10fdc75"
+    newTag: "90d7912a690a"
 configMapGenerator:
   # Tạo từ frontend/nginx.conf.template (scripts\k8s.cmd build), chỉ đổi DNS của Docker thành DNS của cụm
   - name: web-nginx
