@@ -1,0 +1,52 @@
+# Phục vụ bản build React và chuyển tiếp API, thay cho server Node của Next.js.
+# ${API_URL} và ${MEDIA_URL} được thay khi container khởi động (xem Dockerfile).
+server {
+    listen 3000;
+    server_name _;
+    root /usr/share/nginx/html;
+    client_max_body_size 6m;   # upload ảnh tối đa 5 MB
+
+    # Gọi API cùng domain -> không cần mở CORS
+    location /api/v1/ {
+        proxy_pass ${API_URL};
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+    location /uploads/ {
+        proxy_pass ${API_URL};
+        proxy_set_header Host $http_host;
+    }
+    # Ảnh trên MinIO khi STORAGE_TYPE=s3. Phân giải tên lúc có request (DNS nội bộ Docker)
+    # để web vẫn khởi động được khi MinIO (docker-compose.infra.yml) chưa chạy.
+    location ~ ^/media/(.*)$ {
+        resolver 10.96.0.10 valid=30s ipv6=off;
+        set $media_url ${MEDIA_URL};
+        proxy_pass $media_url/$1;
+    }
+    # Backend sinh sitemap/robots từ dữ liệu sản phẩm
+    location = /sitemap.xml { proxy_pass ${API_URL}/api/v1/seo/sitemap.xml; }
+    location = /robots.txt  { proxy_pass ${API_URL}/api/v1/seo/robots.txt; }
+
+    # File build có hash trong tên -> cache lâu
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+    location /images/ {
+        expires 7d;
+        try_files $uri =404;
+    }
+    # Mọi URL khác (/nuoc-hoa/..., /admin/...) trả index.html để React Router xử lý
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri /index.html;
+    }
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml application/xml text/plain;
+}

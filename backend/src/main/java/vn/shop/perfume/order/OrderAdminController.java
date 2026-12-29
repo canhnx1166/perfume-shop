@@ -32,6 +32,12 @@ class OrderAdminController {
     @GetMapping("/{code}")
     OrderView get(@PathVariable String code) { return orders.adminGet(code); }
 
+    @PostMapping("/{code}/mark-paid")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Xác nhận đã nhận tiền (chuyển khoản đối soát tay): đơn chờ thanh toán -> chờ lấy hàng")
+    OrderView markPaid(@PathVariable String code) {
+        return orders.adminMarkPaid(code, CurrentUser.subject().orElse("unknown"));
+    }
+
     @PatchMapping("/{code}/status")
     OrderView status(@PathVariable String code, @Valid @RequestBody StatusChangeRequest r) {
         return orders.changeStatus(code, r.status(), r.note(), CurrentUser.subject().orElse("unknown"));

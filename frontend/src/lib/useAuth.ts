@@ -1,4 +1,3 @@
-"use client";
 import { useEffect, useState } from "react";
 import { getAuth, type AuthUser } from "./auth";
 

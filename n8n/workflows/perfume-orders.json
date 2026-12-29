@@ -207,6 +207,52 @@
               },
               "renameOutput": true,
               "outputKey": "Sắp hết hàng"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "rorder.payment_failed",
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "order.payment_failed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Thanh toán lỗi"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "rreview.invite",
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "review.invite",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Mời đánh giá"
             }
           ]
         },
@@ -235,7 +281,7 @@
               "id": "a62",
               "name": "message",
               "type": "string",
-              "value": "=🛒 Đơn mới {{ $json.body.data.code }}\nKhách: {{ $json.body.data.customerName }} - {{ $json.body.data.customerPhone }}\nHàng: {{ ($json.body.data.items || []).map(i => i.qty + ' x ' + i.name).join(', ') }}\nTổng: {{ Number($json.body.data.total).toLocaleString('vi-VN') }} đ{{ $json.body.data.couponCode ? '\\nMã giảm giá: ' + $json.body.data.couponCode : '' }}"
+              "value": "=🛒 Đơn mới {{ $json.body.data.code }}\nThanh toán: {{ $json.body.data.paymentMethod || 'COD' }}\nKhách: {{ $json.body.data.customerName }} - {{ $json.body.data.customerPhone }}\nHàng: {{ ($json.body.data.items || []).map(i => i.qty + ' x ' + i.name).join(', ') }}\nTổng: {{ Number($json.body.data.total).toLocaleString('vi-VN') }} đ{{ $json.body.data.couponCode ? '\\nMã giảm giá: ' + $json.body.data.couponCode : '' }}"
             }
           ]
         },
@@ -338,6 +384,37 @@
       "notesInFlow": true
     },
     {
+      "id": "1d1b8a4e-0011-4c1a-9a00-000000000011",
+      "name": "Tin thanh toán lỗi",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        600
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a111",
+              "name": "subject",
+              "type": "string",
+              "value": "=[Shop] Đơn {{ $json.body.data.code }} thanh toán chưa thành"
+            },
+            {
+              "id": "a112",
+              "name": "message",
+              "type": "string",
+              "value": "=⚠️ Đơn {{ $json.body.data.code }}: thanh toán qua {{ $json.body.data.provider }} chưa thành ({{ $json.body.data.reason }}). Khách có thể thanh toán lại; nên gọi hỗ trợ nếu đơn sắp quá hạn."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Soạn tiêu đề + nội dung",
+      "notesInFlow": true
+    },
+    {
       "id": "1d1b8a4e-0010-4c1a-9a00-000000000010",
       "name": "Gửi thông báo",
       "type": "n8n-nodes-base.executeWorkflow",
@@ -354,6 +431,62 @@
         }
       },
       "notes": "Gọi workflow con 'Shop - gửi thông báo' (Telegram + Gmail). Credential chỉ cần cài ở workflow con.",
+      "notesInFlow": true
+    },
+    {
+      "id": "1d1b8a4e-0012-4c1a-9a00-000000000012",
+      "name": "Thư mời đánh giá",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        750
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a121",
+              "name": "to",
+              "type": "string",
+              "value": "={{ $json.body.data.email }}"
+            },
+            {
+              "id": "a122",
+              "name": "subject",
+              "type": "string",
+              "value": "=Bạn thấy đơn {{ $json.body.data.code }} thế nào?"
+            },
+            {
+              "id": "a123",
+              "name": "message",
+              "type": "string",
+              "value": "=Chào {{ $json.body.data.customerName }},\n\nCảm ơn bạn đã mua: {{ ($json.body.data.products || []).join(', ') }}.\nNếu có một phút, bạn đánh giá giúp shop tại đây (nhập số điện thoại đã đặt hàng):\n{{ $json.body.data.link }}\n\nCảm ơn bạn!"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Soạn thư gửi KHÁCH",
+      "notesInFlow": true
+    },
+    {
+      "id": "1d1b8a4e-0013-4c1a-9a00-000000000013",
+      "name": "Gửi thư cho khách",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1140,
+        750
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": "perfumeReview001",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "notes": "Gọi workflow con 'Shop - gửi thư mời đánh giá'",
       "notesInFlow": true
     }
   ],
@@ -427,6 +560,20 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Tin thanh toán lỗi",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Thư mời đánh giá",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -468,6 +615,28 @@
         [
           {
             "node": "Gửi thông báo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tin thanh toán lỗi": {
+      "main": [
+        [
+          {
+            "node": "Gửi thông báo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Thư mời đánh giá": {
+      "main": [
+        [
+          {
+            "node": "Gửi thư cho khách",
             "type": "main",
             "index": 0
           }

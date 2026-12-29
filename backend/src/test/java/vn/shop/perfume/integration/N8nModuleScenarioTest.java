@@ -57,8 +57,8 @@ class N8nModuleScenarioTest {
 
     @Test
     void orderPlacedIsForwardedToN8n(Scenario scenario) {
-        var event = new OrderEvents.OrderPlaced("PM-MODULE-1", "Nguyễn Văn A", "0900000000", 1_250_000, null,
-                List.of(new OrderEvents.Line("SKU-1", "Nước hoa thử", 1, 1_250_000)));
+        var event = new OrderEvents.OrderPlaced("PM-MODULE-1", "Nguyễn Văn A", "0900000000", 1_250_000, null, vn.shop.perfume.order.PaymentMethod.COD,
+                List.of(new OrderEvents.Line("SKU-1", "Nước hoa thử", 1, 1_250_000)), null);
         scenario.publish(event)
                 .andWaitForStateChange(RECEIVED::peek)
                 .andVerify(body -> assertThat(body).contains("PM-MODULE-1").contains("order.placed"));

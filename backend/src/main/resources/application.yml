@@ -39,6 +39,24 @@ spring:
   # caffeine (mặc định, trong bộ nhớ) | redis
   cache:
     type: ${CACHE_TYPE:caffeine}
+  # Chỉ dùng khi KAFKA_ENABLED=true (app.kafka.enabled). Hạn chờ ngắn để Kafka tắt không làm treo ứng dụng.
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      operation-timeout: 5s
+      properties:
+        "[default.api.timeout.ms]": 5000
+        "[request.timeout.ms]": 5000
+    producer:
+      acks: all
+      properties:
+        "[max.block.ms]": 5000
+        "[request.timeout.ms]": 5000
+        "[delivery.timeout.ms]": 10000
+    consumer:
+      auto-offset-reset: earliest
+    properties:
+      "[reconnect.backoff.max.ms]": 30000
   modulith:
     events:
       # bảng event_publication tạo bằng Flyway V4, không để Modulith tự tạo
@@ -47,6 +65,22 @@ spring:
           enabled: false
       # sự kiện chưa xử lý xong (listener lỗi / app tắt) được gửi lại khi khởi động
       republish-outstanding-events-on-restart: true
+  # MCP server chỉ đọc cho trợ lý AI ở /mcp (module assistant). Mặc định tắt; bật thì bắt buộc có MCP_API_KEY >= 32 ký tự.
+  # STATELESS: không giữ phiên, mỗi lần gọi là một POST độc lập.
+  ai:
+    mcp:
+      server:
+        enabled: ${MCP_ENABLED:false}
+        protocol: STATELESS
+        name: perfume-shop
+        version: 0.1.0
+        instructions: >-
+          Số liệu shop nước hoa, chỉ đọc. Tiền là VND. Gọi shop_summary để biết hôm nay là ngày nào (giờ Việt Nam).
+          Doanh thu gồm cả đơn chưa thanh toán, hãy nói rõ khi báo cáo. Không có công cụ sửa giá, kho hay đơn.
+        capabilities:
+          resource: false
+          prompt: false
+          completion: false
 
 app:
   jwt:
@@ -59,9 +93,16 @@ app:
     password: ${ADMIN_PASSWORD:}
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:3000}
+  # Domain công khai của web, dùng để sinh URL tuyệt đối trong /sitemap.xml và /robots.txt
+  site-url: ${SITE_URL:http://localhost:3000}
+  # Passkey (đăng nhập vân tay/khuôn mặt). Passkey gắn vĩnh viễn với tên miền rp-id: tạo ở localhost thì không dùng được
+  # trên tên miền thật, và đổi rp-id là khách phải tạo lại. rp-id để trống = host của origin đầu tiên. Ngoài localhost bắt buộc HTTPS.
+  passkey:
+    rp-id: ${PASSKEY_RP_ID:}
+    origins: ${PASSKEY_ORIGINS:${app.site-url}}
   # Thư mục lưu ảnh upload từ trang quản trị (phục vụ tại /uploads/**)
   upload-dir: ${UPLOAD_DIR:uploads}
-  # local (ổ đĩa) | s3 (MinIO). Ảnh S3 có URL /media/... (Next.js chuyển tiếp sang bucket)
+  # local (ổ đĩa) | s3 (MinIO). Ảnh S3 có URL /media/... (frontend chuyển tiếp sang bucket: Vite proxy / nginx)
   storage:
     type: ${STORAGE_TYPE:local}
     s3:
@@ -74,17 +115,21 @@ app:
     flat-fee: 30000
     free-threshold: 1000000
   orders:
-    payment-timeout: PT30M
-    # Job hủy đơn chờ thanh toán online quá hạn: tắt cho tới khi bật cổng thanh toán
+    # Đơn trả trước chưa thanh toán: quá hạn thì job tự hủy và trả kho (chuyển khoản đối soát tay cho hạn dài hơn)
+    payment-timeout: ${ORDER_PAYMENT_TIMEOUT:PT30M}
+    bank-transfer-timeout: ${ORDER_BANK_TRANSFER_TIMEOUT:PT24H}
     auto-cancel:
-      enabled: ${ORDER_AUTO_CANCEL:false}
+      enabled: ${ORDER_AUTO_CANCEL:true}
       interval: PT5M
-  # Thanh toán online: mặc định none (chỉ COD). Khóa sandbox/thật CHỈ đặt qua biến môi trường.
+  # Thanh toán online. Mỗi cổng TỰ BẬT khi đủ khóa; thiếu khóa thì phương thức đó không hiện ở trang thanh toán.
+  # Khóa sandbox/thật CHỈ đặt qua biến môi trường (.env), không ghi vào đây.
   payment:
-    provider: ${PAYMENT_PROVIDER:none}
     return-url: ${PAYMENT_RETURN_URL:http://localhost:3000/thanh-toan/ket-qua}
+    # Địa chỉ backend cổng gọi được từ Internet (IPN MoMo, callback ZaloPay). localhost: cổng không gọi tới,
+    # trang kết quả tự tra cứu trạng thái ở cổng nên vẫn chạy được khi phát triển.
+    public-api-url: ${PAYMENT_PUBLIC_API_URL:http://localhost:8080}
     connect-timeout: 3s
-    read-timeout: 10s
+    read-timeout: 15s
     vnpay:
       tmn-code: ${VNPAY_TMN_CODE:}
       hash-secret: ${VNPAY_HASH_SECRET:}
@@ -94,12 +139,22 @@ app:
       access-key: ${MOMO_ACCESS_KEY:}
       secret-key: ${MOMO_SECRET_KEY:}
       endpoint: ${MOMO_ENDPOINT:https://test-payment.momo.vn}
-      ipn-url: ${MOMO_IPN_URL:http://localhost:8080/api/v1/payments/momo/ipn}
+    zalopay:
+      app-id: ${ZALOPAY_APP_ID:}
+      key1: ${ZALOPAY_KEY1:}
+      key2: ${ZALOPAY_KEY2:}
+      endpoint: ${ZALOPAY_ENDPOINT:https://sb-openapi.zalopay.vn}
     payos:
       client-id: ${PAYOS_CLIENT_ID:}
       api-key: ${PAYOS_API_KEY:}
       checksum-key: ${PAYOS_CHECKSUM_KEY:}
       endpoint: ${PAYOS_ENDPOINT:https://api-merchant.payos.vn}
+    # Chuyển khoản VietQR đối soát tay (dùng khi chưa có PayOS). bin: mã BIN NAPAS, VD 970436 = Vietcombank
+    bank:
+      bin: ${BANK_BIN:}
+      account-no: ${BANK_ACCOUNT_NO:}
+      account-name: ${BANK_ACCOUNT_NAME:}
+      bank-name: ${BANK_NAME:}
   # Giới hạn tần suất theo IP (Bucket4j). backend: memory | redis (GĐ2)
   rate-limit:
     enabled: ${RATE_LIMIT_ENABLED:true}
@@ -108,8 +163,19 @@ app:
     rules:
       - { name: login, method: POST, path: /api/v1/auth/login, capacity: 10, period: 1m }
       - { name: register, method: POST, path: /api/v1/auth/register, capacity: 5, period: 10m }
+      - { name: passkey-options, method: POST, path: /api/v1/auth/passkey/options, capacity: 20, period: 1m }
+      - { name: passkey-login, method: POST, path: /api/v1/auth/passkey/login, capacity: 10, period: 1m }
+      - { name: passkey-add, method: POST, path: /api/v1/me/passkeys/options, capacity: 10, period: 1m }
       - { name: orders, method: POST, path: /api/v1/orders, capacity: 10, period: 1m }
       - { name: checkout, method: POST, path: "/api/v1/payments/*/checkout", capacity: 10, period: 1m, uri: "/api/v1/payments/{code}/checkout" }
+      - { name: review-comment, method: POST, path: "/api/v1/reviews/*/comments", capacity: 10, period: 10m, uri: "/api/v1/reviews/{id}/comments" }
+      - { name: guest-review, method: POST, path: "/api/v1/orders/*/reviews", capacity: 10, period: 10m, uri: "/api/v1/orders/{code}/reviews" }
+      - { name: review-image, method: POST, path: /api/v1/reviews/images, capacity: 20, period: 10m }
+      - { name: mcp, method: POST, path: /mcp, capacity: 120, period: 1m }
+      - { name: track, method: POST, path: /api/v1/track, capacity: 120, period: 1m }
+  # Khóa của /mcp, client gửi "Authorization: Bearer <khóa>"
+  mcp:
+    api-key: ${MCP_API_KEY:}
   # Báo cáo: timeout mỗi truy vấn và số file Excel/PDF được xuất cùng lúc (vượt thì 503 + Retry-After)
   reports:
     query-timeout-seconds: ${REPORT_QUERY_TIMEOUT_SECONDS:15}
@@ -118,10 +184,28 @@ app:
   n8n:
     webhook-url: ${N8N_WEBHOOK_URL:}
     secret: ${N8N_WEBHOOK_SECRET:}
+  # Kafka: bật thì sự kiện đi outbox -> Kafka -> consumer -> n8n; tắt (mặc định) thì outbox -> n8n như cũ
+  kafka:
+    enabled: ${KAFKA_ENABLED:false}
+    topic: perfume.shop-events
+    resubmit-interval: PT1M
+    resubmit-min-age: PT1M
+    retry-initial: PT1S
+    retry-max-elapsed: PT10M   # quá thời gian này thì chuyển sang topic perfume.shop-events-dlt
   # Tài khoản Basic cho Prometheus trong Docker đọc /actuator/prometheus (để trống = tắt)
   metrics:
     scrape-user: ${METRICS_USER:prometheus}
     scrape-password: ${METRICS_PASSWORD:}
+
+  # Đơn có thẻ này trong "Lời nhắn cho shop" là đơn thử: được giao cho delivery-service/ giả lập. Để trống = tắt.
+  simulation:
+    order-tag: "${SIMULATION_ORDER_TAG:#giaothu}"
+  # Mời đánh giá sau khi giao (cần Kafka + n8n). Mặc định chỉ đơn thử, KHÔNG gửi email cho khách thật.
+  review-invite:
+    all-orders: ${REVIEW_INVITE_ALL_ORDERS:false}
+    delay: ${REVIEW_INVITE_DELAY:P3D}
+    test-delay: ${REVIEW_INVITE_TEST_DELAY:PT2M}   # đơn thử thì mời sớm để khỏi chờ
+    check-interval: PT1M
 
 resilience4j:
   circuitbreaker:
@@ -136,6 +220,11 @@ resilience4j:
         minimum-number-of-calls: 5
         failure-rate-threshold: 50
         wait-duration-in-open-state: 60s
+      kafka:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
   retry:
     instances:
       n8n:

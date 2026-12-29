@@ -34,7 +34,8 @@ class SchedulerLockIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void pendingPaymentCancellerDisabledByDefault() {
-        assertThat(ctx.containsBean("pendingPaymentCanceller")).isFalse();
+    void pendingPaymentCancellerEnabledByDefault() {
+        // Có thanh toán trả trước: đơn bỏ dở phải tự hủy để trả kho (tắt bằng ORDER_AUTO_CANCEL=false)
+        assertThat(ctx.containsBean("pendingPaymentCanceller")).isTrue();
     }
 }

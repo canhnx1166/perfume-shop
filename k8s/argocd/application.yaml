@@ -1,0 +1,14 @@
+# Tạo một lần: kubectl apply -f k8s/argocd/application.yaml
+# Argo CD theo dõi thư mục k8s của nhánh này, khoảng 3 phút kiểm tra một lần, có commit mới thì tự deploy.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: perfume-shop, namespace: argocd }
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/canhnx1166/perfume-shop.git
+    targetRevision: refactor/spring-standard
+    path: k8s
+  destination: { server: https://kubernetes.default.svc, namespace: default }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

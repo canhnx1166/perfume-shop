@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 import vn.shop.perfume.AbstractIntegrationTest;
 
 /** Luồng VNPay sandbox đầu-cuối với khóa GIẢ: tạo URL -> VNPay gửi về (ký lại) -> đơn PAID, IPN lần 2 báo đã xác nhận. */
-@TestPropertySource(properties = {"app.payment.provider=vnpay", "app.payment.vnpay.tmn-code=TESTTMN",
+@TestPropertySource(properties = {"app.payment.vnpay.tmn-code=TESTTMN",
         "app.payment.vnpay.hash-secret=fake-test-secret"})
 class VnPayFlowIntegrationTest extends AbstractIntegrationTest {
     @Value("${local.server.port}") int port;
@@ -43,7 +43,7 @@ class VnPayFlowIntegrationTest extends AbstractIntegrationTest {
                 VALUES (:p, :s, 5, 'DECANT', 150000, 80000, 5)
                 """).param("p", productId).param("s", sku).update();
         String body = json.writeValueAsString(Map.of("items", List.of(Map.of("sku", sku, "qty", 1)),
-                "customerName", "Pay Test", "customerPhone", "0912345678", "paymentMethod", "COD",
+                "customerName", "Pay Test", "customerPhone", "0912345678", "paymentMethod", "CARD",
                 "shippingAddress", Map.of("line1", "1 Test", "province", "Hà Nội")));
         HttpResponse<String> r = send("POST", "/api/v1/orders", body);
         assertThat(r.statusCode()).isEqualTo(201);
@@ -52,7 +52,7 @@ class VnPayFlowIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void checkoutThenSignedReturnMarksOrderPaid() throws Exception {
-        assertThat(send("GET", "/api/v1/payments/provider", null).body()).contains("\"vnpay\"");
+        assertThat(send("GET", "/api/v1/payments/methods", null).body()).contains("\"CARD\"", "\"vnpay\"");
         String code = placeOrder();
 
         assertThat(send("POST", "/api/v1/payments/" + code + "/checkout", "{\"phone\":\"0999999999\"}").statusCode())
@@ -60,7 +60,7 @@ class VnPayFlowIntegrationTest extends AbstractIntegrationTest {
         HttpResponse<String> co = send("POST", "/api/v1/payments/" + code + "/checkout", "{\"phone\":\"0912345678\"}");
         assertThat(co.statusCode()).isEqualTo(200);
         String url = json.readTree(co.body()).get("checkoutUrl").asString();
-        assertThat(url).startsWith("https://sandbox.vnpayment.vn/");
+        assertThat(url).startsWith("https://sandbox.vnpayment.vn/").contains("vnp_BankCode=INTCARD");
 
         Map<String, String> back = new TreeMap<>(GatewaySignatureTest.query(url));
         back.remove("vnp_SecureHash");
@@ -75,6 +75,7 @@ class VnPayFlowIntegrationTest extends AbstractIntegrationTest {
         assertThat(ret.statusCode()).isEqualTo(200);
         assertThat(ret.body()).contains("\"success\":true");
         assertThat(jdbc.sql("SELECT payment_status FROM orders WHERE code = :c").param("c", code).query(String.class).single()).isEqualTo("PAID");
+        assertThat(jdbc.sql("SELECT status FROM orders WHERE code = :c").param("c", code).query(String.class).single()).isEqualTo("CONFIRMED");
 
         assertThat(send("GET", "/api/v1/payments/vnpay/ipn?" + qs, null).body()).contains("\"RspCode\":\"02\"");
         assertThat(send("GET", "/api/v1/payments/vnpay/ipn?" + qs.replace("vnp_Amount=", "vnp_Amount=1"), null).body())

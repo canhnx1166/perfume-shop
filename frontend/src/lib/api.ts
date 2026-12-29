@@ -31,24 +31,20 @@ export interface FlashItem {
   variantType: VariantType; imageUrl?: string; price: number; salePrice: number; quota: number; soldQty: number;
 }
 export interface FlashSale { id: number; name: string; startsAt: string; endsAt: string; items: FlashItem[] }
+export interface ShopInfo {
+  productCount: number; ratingCount: number; ratingAvg?: number; soldCount: number; joinedAt?: string;
+  shipping: { flatFee: number; freeThreshold: number };
+}
 export interface PublicCoupon { code: string; description?: string; type: "PERCENT" | "FIXED"; value: number; minSubtotal: number; maxDiscount?: number; endsAt?: string }
 
-/** Gọi API từ server component (SSR). */
-const SERVER_API = process.env.API_URL ?? "http://localhost:8080";
-
-export async function serverGet<T>(path: string, revalidate = 60): Promise<{ status: number; data?: T; location?: string }> {
-  let res: Response;
-  try {
-    res = await fetch(`${SERVER_API}/api/v1${path}`, { next: { revalidate }, redirect: "manual" });
-  } catch {
-    return { status: 503 }; // API chưa chạy (vd. lúc build image) -> trang vẫn render, không làm hỏng build
-  }
-  if (res.status === 301) {
-    const body = (await res.json()) as { redirectSlug: string };
-    return { status: 301, location: body.redirectSlug };
-  }
-  if (!res.ok || res.status === 204) return { status: res.status };
-  return { status: res.status, data: (await res.json()) as T };
+export interface DealItem {
+  role: "MAIN" | "ADD_ON" | "COMBO"; sku: string; productName: string; productSlug: string; brandName: string; brandSlug: string;
+  volumeMl: number; variantType: VariantType; imageUrl?: string; price: number; currentPrice: number; dealPrice?: number; available: number;
+}
+/** ADD_ON: mua sản phẩm chính được mua kèm giá sốc. COMBO: mua từ minQty sản phẩm trong nhóm giảm percent %. */
+export interface Deal {
+  id: number; name: string; type: "ADD_ON" | "COMBO"; minQty?: number; percent?: number; maxPerMain?: number;
+  startsAt: string; endsAt?: string; active: boolean; items: DealItem[];
 }
 
 export const formatVnd = (n?: number | null) =>
@@ -66,4 +62,5 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   NEW: "Chờ xác nhận", PENDING_PAYMENT: "Chờ thanh toán", CONFIRMED: "Chờ lấy hàng",
   SHIPPING: "Đang giao", DELIVERED: "Đã giao", CANCELLED: "Đã hủy",
 };
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+/** Domain chính thức (canonical, JSON-LD). Không đặt VITE_SITE_URL thì lấy domain đang mở. */
+export const SITE_URL = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/$/, "");

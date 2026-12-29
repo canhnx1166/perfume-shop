@@ -1,5 +1,5 @@
 import Icon from "@/components/Icon";
-import Link from "next/link";
+import Link from "@/components/Link";
 import Countdown from "./Countdown";
 import { discountPercent, formatVnd, TYPE_LABEL, type FlashSale } from "@/lib/api";
 import { imgSize } from "@/lib/img";
@@ -11,7 +11,7 @@ export default function FlashSaleSection({ sale }: { sale: FlashSale }) {
         <h2 className="flash-title"><Icon name="bolt" /> FLASH SALE</h2>
         <span className="muted small">Kết thúc sau</span>
         <Countdown to={sale.endsAt} />
-        <Link href="/tim-kiem?flashSale=true" className="see-all">Xem tất cả ›</Link>
+        <Link href="/tim-kiem?flashSale=true" className="see-all">Xem tất cả <span className="arrow" aria-hidden>→</span></Link>
       </div>
       <div className="h-scroll">
         {sale.items.map((it) => {

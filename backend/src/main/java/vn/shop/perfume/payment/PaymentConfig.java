@@ -5,7 +5,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.net.http.HttpClient;
 import java.util.function.Supplier;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,10 +14,11 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.support.RestClientAdapter;
 import org.springframework.web.service.invoker.HttpServiceProxyFactory;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Chỉ tạo adapter của cổng được chọn (app.payment.provider). Thiếu khóa thì báo lỗi ngay lúc khởi động,
- * không để tới khi khách bấm thanh toán mới lộ.
+ * Tạo adapter cho từng cổng có đủ khóa; nhiều cổng chạy song song (MoMo + ZaloPay + VNPay + PayOS).
+ * Khóa rỗng = cổng tắt, phương thức tương ứng không hiện cho khách (xem PaymentRouter).
  */
 @Configuration
 @EnableConfigurationProperties(PaymentProperties.class)
@@ -47,30 +48,32 @@ class PaymentConfig {
         };
     }
 
+    // Mỗi cổng bật khi đủ khóa (biến môi trường khác rỗng). Thiếu khóa thì phương thức tương ứng không hiện ở trang thanh toán.
+
     @Bean
-    @ConditionalOnProperty(name = "app.payment.provider", havingValue = "vnpay")
+    @ConditionalOnExpression("'${app.payment.vnpay.tmn-code:}' != '' and '${app.payment.vnpay.hash-secret:}' != ''")
     VnPayGateway vnPayGateway(PaymentProperties p) {
-        require("VNPAY_TMN_CODE", p.vnpay().tmnCode());
-        require("VNPAY_HASH_SECRET", p.vnpay().hashSecret());
         return new VnPayGateway(p.vnpay());
     }
 
     @Bean
-    @ConditionalOnProperty(name = "app.payment.provider", havingValue = "momo")
+    @ConditionalOnExpression("'${app.payment.momo.partner-code:}' != '' and '${app.payment.momo.access-key:}' != '' and '${app.payment.momo.secret-key:}' != ''")
     MomoGateway momoGateway(PaymentProperties p, RestClient.Builder builder, ResilientCall call) {
-        require("MOMO_PARTNER_CODE", p.momo().partnerCode());
-        require("MOMO_ACCESS_KEY", p.momo().accessKey());
-        require("MOMO_SECRET_KEY", p.momo().secretKey());
         RestClient client = client(builder, p).baseUrl(p.momo().endpoint()).build();
-        return new MomoGateway(p.momo(), proxy(client, MomoGateway.MomoApi.class), call);
+        return new MomoGateway(p.momo(), p.ipnUrl("/api/v1/payments/momo/ipn"), proxy(client, MomoGateway.MomoApi.class), call);
     }
 
     @Bean
-    @ConditionalOnProperty(name = "app.payment.provider", havingValue = "payos")
+    @ConditionalOnExpression("'${app.payment.zalopay.app-id:}' != '' and '${app.payment.zalopay.key1:}' != '' and '${app.payment.zalopay.key2:}' != ''")
+    ZaloPayGateway zaloPayGateway(PaymentProperties p, RestClient.Builder builder, ResilientCall call, JsonMapper json) {
+        RestClient client = client(builder, p).baseUrl(p.zalopay().endpoint()).build();
+        return new ZaloPayGateway(p.zalopay(), p.ipnUrl("/api/v1/payments/zalopay/callback"),
+                proxy(client, ZaloPayGateway.ZaloPayApi.class), call, json);
+    }
+
+    @Bean
+    @ConditionalOnExpression("'${app.payment.payos.client-id:}' != '' and '${app.payment.payos.api-key:}' != '' and '${app.payment.payos.checksum-key:}' != ''")
     PayOsGateway payOsGateway(PaymentProperties p, RestClient.Builder builder, ResilientCall call) {
-        require("PAYOS_CLIENT_ID", p.payos().clientId());
-        require("PAYOS_API_KEY", p.payos().apiKey());
-        require("PAYOS_CHECKSUM_KEY", p.payos().checksumKey());
         RestClient client = client(builder, p).baseUrl(p.payos().endpoint())
                 .defaultHeader("x-client-id", p.payos().clientId())
                 .defaultHeader("x-api-key", p.payos().apiKey())
@@ -80,7 +83,8 @@ class PaymentConfig {
 
     /** RestClient có timeout: cổng thanh toán treo không được giữ luồng của khách mãi. */
     static RestClient.Builder client(RestClient.Builder builder, PaymentProperties p) {
-        HttpClient http = HttpClient.newBuilder().connectTimeout(p.connectTimeout()).build();
+        // HTTP/1.1: client JDK mặc định thử nâng cấp h2c trên http:// (cổng giả, proxy nội bộ) và một số server từ chối
+        HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(p.connectTimeout()).build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);
         factory.setReadTimeout(p.readTimeout());
         return builder.clone().requestFactory(factory);
@@ -88,11 +92,5 @@ class PaymentConfig {
 
     static <T> T proxy(RestClient client, Class<T> api) {
         return HttpServiceProxyFactory.builderFor(RestClientAdapter.create(client)).build().createClient(api);
-    }
-
-    private static void require(String env, String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalStateException("Đã chọn cổng thanh toán nhưng thiếu biến môi trường " + env);
-        }
     }
 }

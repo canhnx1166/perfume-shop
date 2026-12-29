@@ -2,6 +2,7 @@ package vn.shop.perfume.order;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -9,6 +10,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -23,6 +25,8 @@ import vn.shop.perfume.catalog.VariantLookup;
 import vn.shop.perfume.catalog.VariantLookup.VariantSnapshot;
 import vn.shop.perfume.inventory.InventoryService;
 import vn.shop.perfume.order.OrderDtos.*;
+import vn.shop.perfume.promotion.DealService;
+import vn.shop.perfume.promotion.DealService.DealPrice;
 import vn.shop.perfume.promotion.PromotionService;
 import vn.shop.perfume.shared.ApiException;
 import vn.shop.perfume.shared.CurrentUser;
@@ -37,6 +41,7 @@ public class OrderService {
     private final VariantLookup variants;
     private final InventoryService inventory;
     private final PromotionService promotions;
+    private final DealService deals;
     private final CartService carts;
     private final ShippingProperties shipping;
     private final JsonMapper json;
@@ -44,16 +49,27 @@ public class OrderService {
     private final TransactionTemplate tx;
     private final ApplicationEventPublisher events;
     private final OrderMapper mapper;
+    private final ObjectProvider<PaymentMethodPolicy> paymentPolicy;
     private final SecureRandom random = new SecureRandom();
 
     OrderService(OrderRepository orders, VariantLookup variants, InventoryService inventory, PromotionService promotions,
-                 CartService carts, ShippingProperties shipping, JsonMapper json, JdbcClient jdbc,
-                 PlatformTransactionManager txm, ApplicationEventPublisher events, OrderMapper mapper) {
+                 DealService deals, CartService carts, ShippingProperties shipping, JsonMapper json, JdbcClient jdbc,
+                 PlatformTransactionManager txm, ApplicationEventPublisher events, OrderMapper mapper,
+                 ObjectProvider<PaymentMethodPolicy> paymentPolicy) {
         this.orders = orders; this.variants = variants; this.inventory = inventory; this.promotions = promotions;
+        this.deals = deals;
         this.carts = carts; this.shipping = shipping; this.json = json; this.jdbc = jdbc;
         this.tx = new TransactionTemplate(txm);
         this.events = events;
         this.mapper = mapper;
+        this.paymentPolicy = paymentPolicy;
+    }
+
+    /** COD luôn bật; phương thức trả trước chỉ bật khi module payment có đủ khóa của cổng tương ứng. */
+    public boolean paymentEnabled(PaymentMethod m) {
+        if (m == PaymentMethod.COD) return true;
+        PaymentMethodPolicy p = paymentPolicy.getIfAvailable();
+        return p != null && p.enabled(m);
     }
 
     public record PlaceResult(OrderView order, boolean replayed) {}
@@ -61,15 +77,16 @@ public class OrderService {
     // ======================= Báo giá (không ghi gì) =======================
     @Transactional(readOnly = true)
     public Quote quote(QuoteRequest req) {
-        Map<String, Integer> qtyBySku = mergeLines(resolveItems(req.cartId(), req.items()));
+        Map<String, Integer> qtyBySku = mergeLines(resolveItems(req.cartId(), req.selectedSkus(), req.items()));
         Map<String, VariantSnapshot> snaps = loadSellable(qtyBySku.keySet());
+        Map<Long, DealPrice> dealPrices = dealPrices(qtyBySku, snaps);
         List<QuoteLine> lines = new ArrayList<>();
         qtyBySku.forEach((sku, qty) -> {
             VariantSnapshot v = snaps.get(sku);
-            boolean flashOk = v.flashItemId() != null;
-            long unit = flashOk ? v.flashPrice() : v.price();
-            lines.add(new QuoteLine(sku, v.displayName(), v.imageUrl(), v.productSlug(), v.brandSlug(), unit, v.price(),
-                    flashOk, qty, v.available(), unit * qty));
+            for (PricedPart p : split(v, qty, dealPrices.get(v.variantId()), v.flashItemId() != null)) {
+                lines.add(new QuoteLine(sku, v.displayName(), v.imageUrl(), v.productSlug(), v.brandSlug(), p.unitPrice(), v.price(),
+                        p.flash(), p.deal() == null ? null : p.deal().dealName(), p.qty(), v.available(), p.unitPrice() * p.qty()));
+            }
         });
         long subtotal = lines.stream().mapToLong(QuoteLine::lineTotal).sum();
         long discount = 0;
@@ -119,11 +136,16 @@ public class OrderService {
     }
 
     private OrderView doPlace(String key, String hash, PlaceOrderRequest req) {
-        Map<String, Integer> qtyBySku = mergeLines(resolveItems(req.cartId(), req.items()));
+        if (!paymentEnabled(req.paymentMethod())) {
+            throw ApiException.unprocessable("Phương thức thanh toán " + req.paymentMethod() + " hiện chưa bật");
+        }
+        Map<String, Integer> qtyBySku = mergeLines(resolveItems(req.cartId(), req.selectedSkus(), req.items()));
         Map<String, VariantSnapshot> snaps = loadSellable(qtyBySku.keySet());
+        Map<Long, DealPrice> dealPrices = dealPrices(qtyBySku, snaps);
 
+        // Trả trước: chờ cổng xác nhận tiền (PENDING_PAYMENT), quá hạn thì job tự hủy và trả kho
         Order order = new Order(newCode(), CurrentUser.id().orElse(null),
-                OrderStatus.NEW, req.paymentMethod(), key, hash, req.customerName().trim(), req.customerPhone(),
+                req.paymentMethod().prepaid() ? OrderStatus.PENDING_PAYMENT : OrderStatus.NEW, req.paymentMethod(), key, hash, req.customerName().trim(), req.customerPhone(),
                 req.customerEmail(), json.writeValueAsString(req.shippingAddress()), req.note());
 
         // Giữ kho theo thứ tự variant_id tăng dần để tránh deadlock giữa các đơn nhiều dòng
@@ -135,9 +157,14 @@ public class OrderService {
             VariantSnapshot v = snaps.get(e.getKey());
             int qty = e.getValue();
             // Giành suất flash sale; hết suất thì bán giá thường (khách đã thấy giá ở bước báo giá)
-            boolean flash = v.flashItemId() != null && promotions.claimFlash(v.flashItemId(), qty);
-            order.addItem(v.variantId(), v.sku(), v.displayName(), flash ? v.flashPrice() : v.price(), v.price(),
-                    flash ? v.flashItemId() : null, v.costPrice(), qty);
+            DealPrice deal = dealPrices.get(v.variantId());
+            List<PricedPart> parts = split(v, qty, deal, v.flashItemId() != null);
+            int flashQty = parts.stream().filter(PricedPart::flash).mapToInt(PricedPart::qty).sum();
+            if (flashQty > 0 && !promotions.claimFlash(v.flashItemId(), flashQty)) parts = split(v, qty, deal, false);
+            for (PricedPart p : parts) {
+                order.addItem(v.variantId(), v.sku(), v.displayName(), p.unitPrice(), v.price(),
+                        p.flash() ? v.flashItemId() : null, p.deal() == null ? null : p.deal().dealId(), v.costPrice(), p.qty());
+            }
         }
         long subtotal = order.getItems().stream().mapToLong(OrderItem::lineTotal).sum();
         String code = blankToNull(req.couponCode());
@@ -147,19 +174,50 @@ public class OrderService {
         orders.saveAndFlush(order);
         if (code != null) promotions.recordUsage(code, order.getId(), req.customerPhone());
         history(order.getId(), null, order.getStatus(), "Khách đặt đơn", CurrentUser.subject().orElse("guest"));
-        if (req.cartId() != null) carts.clear(req.cartId());
+        if (req.cartId() != null) {
+            if (req.selectedSkus() == null) carts.clear(req.cartId());
+            else carts.removeItems(req.cartId(), qtyBySku.keySet());
+        }
         // Lưu vào event_publication cùng transaction; listener (n8n, báo cáo...) chạy sau khi commit
         events.publishEvent(new OrderEvents.OrderPlaced(order.getCode(), order.getCustomerName(), order.getCustomerPhone(),
-                order.getTotal(), order.getCouponCode(), order.getItems().stream()
-                .map(i -> new OrderEvents.Line(i.getSkuSnapshot(), i.getProductNameSnapshot(), i.getQty(), i.getUnitPrice())).toList()));
+                order.getTotal(), order.getCouponCode(), order.getPaymentMethod(), order.getItems().stream()
+                .map(i -> new OrderEvents.Line(i.getSkuSnapshot(), i.getProductNameSnapshot(), i.getQty(), i.getUnitPrice())).toList(), order.getCreatedAt()));
         return toView(order);
     }
 
-    private List<ItemRequest> resolveItems(UUID cartId, List<ItemRequest> items) {
+    private Map<Long, DealPrice> dealPrices(Map<String, Integer> qtyBySku, Map<String, VariantSnapshot> snaps) {
+        return deals.priceFor(qtyBySku.entrySet().stream().map(e -> {
+            VariantSnapshot v = snaps.get(e.getKey());
+            return new DealService.Line(v.variantId(), e.getValue(), v.price());
+        }).toList());
+    }
+
+    /** Phần của một dòng hàng có cùng đơn giá. */
+    private record PricedPart(long unitPrice, int qty, boolean flash, DealPrice deal) {}
+
+    /** Giá deal và flash sale không cộng dồn: mỗi sản phẩm lấy giá thấp hơn, deal chỉ áp cho số suất được hưởng. */
+    private static List<PricedPart> split(VariantSnapshot v, int qty, DealPrice deal, boolean flashOk) {
+        long base = flashOk ? v.flashPrice() : v.price();
+        int dealQty = deal == null || deal.unitPrice() >= base ? 0 : Math.min(deal.units(), qty);
+        List<PricedPart> parts = new ArrayList<>();
+        if (dealQty > 0) parts.add(new PricedPart(deal.unitPrice(), dealQty, false, deal));
+        if (qty > dealQty) parts.add(new PricedPart(base, qty - dealQty, flashOk, null));
+        return parts;
+    }
+
+    private List<ItemRequest> resolveItems(UUID cartId, List<String> selectedSkus, List<ItemRequest> items) {
         List<ItemRequest> list = items != null && !items.isEmpty() ? items
-                : cartId != null ? carts.itemsOf(cartId) : List.of();
+                : cartId != null ? selected(carts.itemsOf(cartId), selectedSkus) : List.of();
         if (list.isEmpty()) throw ApiException.badRequest("Đơn hàng không có sản phẩm");
         if (list.size() > CartService.MAX_LINES) throw ApiException.badRequest("Tối đa " + CartService.MAX_LINES + " dòng");
+        return list;
+    }
+
+    private static List<ItemRequest> selected(List<ItemRequest> cart, List<String> skus) {
+        if (skus == null) return cart;
+        Set<String> wanted = skus.stream().map(s -> s.trim().toUpperCase()).collect(Collectors.toSet());
+        List<ItemRequest> list = cart.stream().filter(i -> wanted.contains(i.sku())).toList();
+        if (list.size() != wanted.size()) throw ApiException.unprocessable("Giỏ hàng đã thay đổi, vui lòng kiểm tra lại các món đã chọn");
         return list;
     }
 
@@ -199,15 +257,79 @@ public class OrderService {
 
     // ---------- Thanh toán online (module payment gọi vào) ----------
 
-    /** Thông tin tối thiểu để tạo phiên thanh toán: id số (PayOS cần orderCode dạng số), mã đơn, số tiền. */
-    public record PaymentTarget(long id, String code, long amount) {}
+    /** Thông tin để tạo phiên thanh toán: id số (PayOS cần orderCode dạng số), mã đơn, số tiền, phương thức. */
+    public record PaymentTarget(long id, String code, long amount, PaymentMethod method, OrderStatus status,
+                                PaymentStatus paymentStatus, String provider, String ref, Instant createdAt) {}
 
-    @Transactional(readOnly = true)
-    public PaymentTarget paymentTarget(String code, String phone) {
-        Order o = findOwned(code, phone);
+    private static PaymentTarget target(Order o) {
+        return new PaymentTarget(o.getId(), o.getCode(), o.getTotal(), o.getPaymentMethod(), o.getStatus(),
+                o.getPaymentStatus(), o.getPaymentProvider(), o.getPaymentRef(), o.getCreatedAt());
+    }
+
+    /**
+     * Đơn sắp thanh toán (khách là chủ đơn hoặc đưa đúng SĐT). method != null: khách đổi sang phương thức trả trước
+     * khác (lần trước hủy/lỗi). Đơn COD đã đặt thì không chuyển sang trả trước được (đơn đã ở luồng gọi xác nhận).
+     */
+    @Transactional
+    public PaymentTarget paymentTarget(String code, String phone, PaymentMethod method) {
+        Order found = findOwned(code, phone);
+        Order o = orders.lockByCode(found.getCode()).orElseThrow();
         if (o.getStatus() == OrderStatus.CANCELLED) throw ApiException.conflict("Đơn " + o.getCode() + " đã hủy");
         if (o.getPaymentStatus() != PaymentStatus.UNPAID) throw ApiException.conflict("Đơn " + o.getCode() + " đã thanh toán");
-        return new PaymentTarget(o.getId(), o.getCode(), o.getTotal());
+        if (o.getStatus() != OrderStatus.PENDING_PAYMENT) {
+            throw ApiException.conflict("Đơn " + o.getCode() + " thanh toán khi nhận hàng (COD), không cần thanh toán online");
+        }
+        if (method != null && method != o.getPaymentMethod()) {
+            if (!method.prepaid() || !paymentEnabled(method)) throw ApiException.unprocessable("Không đổi sang " + method + " được");
+            history(o.getId(), o.getStatus(), o.getStatus(), "Khách đổi thanh toán " + o.getPaymentMethod() + " -> " + method,
+                    CurrentUser.subject().orElse("guest"));
+            o.changePaymentMethod(method);
+        }
+        return target(o);
+    }
+
+    /** Trạng thái thanh toán cho trang kết quả (khách là chủ đơn hoặc đưa đúng SĐT). */
+    @Transactional(readOnly = true)
+    public PaymentTarget paymentState(String code, String phone) {
+        return target(findOwned(code, phone));
+    }
+
+    /** Module payment đọc đơn theo mã sau khi ĐÃ kiểm chữ ký callback (không cần SĐT). */
+    @Transactional(readOnly = true)
+    public Optional<PaymentTarget> paymentStateByCode(String code) {
+        return orders.findByCode(code).map(OrderService::target);
+    }
+
+    /** Ghi lại lần tạo phiên thanh toán (cổng + mã giao dịch phía shop) để sau còn tra cứu được. */
+    @Transactional
+    public void recordPaymentAttempt(String code, String provider, String ref) {
+        orders.lockByCode(code).ifPresent(o -> o.paymentAttempt(provider, ref));
+    }
+
+    /**
+     * Cổng báo thanh toán không thành (khách hủy, hết hạn, lỗi). Chỉ ghi lịch sử + phát sự kiện 1 lần cho mỗi mã
+     * giao dịch (khách F5 trang kết quả không bắn lại sang n8n). Đơn vẫn PENDING_PAYMENT để khách thử lại.
+     */
+    @Transactional
+    public void paymentFailed(String code, String provider, String ref, String reason) {
+        Order o = orders.lockByCode(code).orElse(null);
+        if (o == null || o.getPaymentStatus() != PaymentStatus.UNPAID || o.getStatus() != OrderStatus.PENDING_PAYMENT) return;
+        String note = "Thanh toán " + provider + " không thành" + (ref == null ? "" : " (" + ref + ")") + (reason == null ? "" : ": " + reason);
+        boolean seen = jdbc.sql("SELECT EXISTS(SELECT 1 FROM order_status_history WHERE order_id = :o AND note = :n)")
+                .param("o", o.getId()).param("n", note).query(Boolean.class).single();
+        if (seen) return;
+        history(o.getId(), o.getStatus(), o.getStatus(), note, provider);
+        events.publishEvent(new OrderEvents.OrderPaymentFailed(o.getCode(), provider, reason));
+    }
+
+    /** Admin đối chiếu sao kê, xác nhận đã nhận chuyển khoản (VietQR không qua cổng tự đối soát). */
+    @Transactional
+    public OrderView adminMarkPaid(String code, String actor) {
+        Order o = orders.lockByCode(code).orElseThrow(() -> ApiException.notFound("Đơn " + code));
+        if (o.getPaymentMethod() == PaymentMethod.COD) throw ApiException.conflict("Đơn COD tự chuyển sang đã thanh toán khi giao xong");
+        if (o.getPaymentStatus() == PaymentStatus.PAID) throw ApiException.conflict("Đơn " + code + " đã thanh toán");
+        markPaid(code, o.getTotal(), "admin", "xác nhận bởi " + actor);
+        return toView(o);
     }
 
     @Transactional(readOnly = true)
@@ -285,6 +407,25 @@ public class OrderService {
         return applyTransition(o, next, note, actor);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<String> noteOf(String code) {
+        return orders.findByCode(code).map(o -> o.getNote() == null ? "" : o.getNote());
+    }
+
+    /**
+     * Đơn vị giao hàng báo SHIPPING / DELIVERED. Trả về false nếu tin không làm đổi gì: trùng, tới muộn, đơn đã hủy.
+     * "Đã giao" tới trước "đang giao" thì đi bù bước SHIPPING rồi mới DELIVERED, vì kho chỉ trừ ở bước SHIPPING.
+     */
+    @Transactional
+    public boolean applyDelivery(String code, OrderStatus target, String note) {
+        if (target != OrderStatus.SHIPPING && target != OrderStatus.DELIVERED) throw new IllegalArgumentException("" + target);
+        Order o = orders.lockByCode(code).orElseThrow(() -> ApiException.notFound("Đơn " + code));
+        OrderStatus before = o.getStatus();
+        if (o.getStatus() == OrderStatus.CONFIRMED) applyTransition(o, OrderStatus.SHIPPING, note, "giao hàng");
+        if (target == OrderStatus.DELIVERED && o.getStatus() == OrderStatus.SHIPPING) applyTransition(o, target, note, "giao hàng");
+        return o.getStatus() != before;
+    }
+
     private OrderView applyTransition(Order o, OrderStatus next, String note, String actor) {
         OrderStatus from = o.getStatus();
         if (!from.canMoveTo(next)) throw ApiException.conflict("Không thể chuyển đơn từ " + from + " sang " + next);
@@ -308,10 +449,13 @@ public class OrderService {
         return toView(o);
     }
 
-    /** Dùng bởi job tự hủy đơn chờ thanh toán quá hạn. */
+    /**
+     * Dùng bởi job tự hủy đơn chờ thanh toán quá hạn. Chuyển khoản đối soát tay cho hạn dài hơn (bankBefore):
+     * khách cần thời gian mở app ngân hàng, shop cần thời gian đối chiếu sao kê.
+     */
     @Transactional(readOnly = true)
-    public List<String> expiredPendingPayment(Instant before) {
-        return orders.findCodesByStatusBefore(OrderStatus.PENDING_PAYMENT, before);
+    public List<String> expiredPendingPayment(Instant before, Instant bankBefore) {
+        return orders.findExpiredPendingPayment(before, bankBefore);
     }
 
     private void history(Long orderId, OrderStatus from, OrderStatus to, String note, String actor) {
@@ -342,7 +486,7 @@ public class OrderService {
     private static String sha256(String s) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
     }

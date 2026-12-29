@@ -1,5 +1,4 @@
-"use client";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/router";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/auth";
 import { useAuth } from "@/lib/useAuth";

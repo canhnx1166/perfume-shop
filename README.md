@@ -1,6 +1,6 @@
 # Perfume Shop – MVP (Sprint 0–2 + trải nghiệm mua sắm kiểu sàn TMĐT)
 
-Spring Boot 4.2 (Java 21) modular monolith + Next.js 16 SSR + PostgreSQL. Dựng theo "Kịch bản xây dựng Shop Nước Hoa".
+Spring Boot 4.2 (Java 21) modular monolith + React 19 (Vite, React Router, SPA) + PostgreSQL. Dựng theo "Kịch bản xây dựng Shop Nước Hoa".
 
 ## Chạy nhanh bằng Docker
 
@@ -12,6 +12,28 @@ docker compose up -d --build
 - Web: http://localhost:3000
 - Swagger UI: http://localhost:8080/swagger-ui.html (bấm Authorize, dán `accessToken` lấy từ `POST /api/v1/auth/login`)
 - Profile `dev` nạp 4 sản phẩm demo (`db/seed/R__demo_data.sql`). Đặt `SPRING_PROFILES_ACTIVE=prod` để không nạp.
+
+## Chạy sẵn hằng ngày không cần IntelliJ (máy dev Windows)
+
+`docker-compose.app.yml` chạy backend + frontend trong Docker, dùng PostgreSQL cài trên máy (5432, `shop/shop`)
+và hạ tầng của `docker-compose.infra.yml`. Container có `restart: unless-stopped`, nên chỉ cần Docker Desktop
+bật cùng Windows (Settings → General → "Start Docker Desktop when you sign in") là web tự chạy.
+
+| Việc | Lệnh (hoặc bấm đúp `scripts\app.cmd`) | Trong IntelliJ |
+|---|---|---|
+| Build lại từ mã mới và chạy | `scripts\app.cmd up` | Run "App Docker: build + chạy (3000 + 8080)" |
+| Tắt | `scripts\app.cmd down` | Run "App Docker: tắt" |
+| Debug backend trong IntelliJ | tự động: "PerfumeApi (dev)" chạy `app.cmd ide` trước khi khởi động | Run/Debug "PerfumeApi (dev)" |
+| Trả cổng 8080 về Docker | tắt backend IntelliJ, rồi `scripts\app.cmd api` | |
+| Xem trạng thái, log | `scripts\app.cmd status`, `scripts\app.cmd logs api` | |
+
+Web trong Docker gọi backend qua `host.docker.internal:8080`, tức là ai đang giữ cổng 8080 (container api hoặc
+IntelliJ) thì web dùng cái đó; web 3000 không phải tắt khi debug backend. Muốn sửa giao diện có hot reload thì
+`docker compose -f docker-compose.app.yml stop web` rồi `npm run dev` trong `frontend/`.
+
+Container web là **nginx** phục vụ bản build React (`frontend/Dockerfile`, `frontend/nginx.conf.template`) và chuyển tiếp
+`/api/v1`, `/uploads`, `/media`, `/sitemap.xml`, `/robots.txt`. Địa chỉ backend (`API_URL`) và MinIO (`MEDIA_URL`) đọc lúc
+container chạy, đổi không cần build lại.
 
 ## Chạy không dùng Docker (Windows)
 
@@ -28,8 +50,30 @@ docker compose up -d --build
    ```powershell
    cd frontend
    npm install
-   npm run dev
+   npm run dev        # Vite dev server http://localhost:3000, chuyển tiếp /api/v1 sang http://localhost:8080
    ```
+   Biến môi trường của dev server (đặt trước `npm run dev`): `API_URL` (backend, mặc định `http://localhost:8080`),
+   `MEDIA_URL` (MinIO), `PORT` (mặc định 3000). Biến `VITE_*` được ghi vào bản build: `VITE_API_PUBLIC_URL` (link Swagger
+   trong trang quản trị), `VITE_GRAFANA_URL`, `VITE_SITE_URL` (domain chính thức cho canonical/JSON-LD, mặc định domain đang mở).
+   `npm run build` kiểm tra kiểu (tsc) rồi build ra `frontend/dist`; `npm run preview` chạy thử bản build ở cổng 3000.
+
+## Frontend (React + Vite)
+
+- `src/main.tsx` → `src/App.tsx`: bảng route của React Router, URL tiếng Việt giữ nguyên như bản Next.js cũ.
+- `src/pages/shop/*`: trang cửa hàng; `src/pages/admin/AdminApp.tsx`: route `/admin/*`, tải thành chunk riêng kèm `admin.css`.
+- `src/components/Link.tsx`, `src/lib/router.ts`: giữ API `href`, `useRouter().push/replace`, `usePathname` như Next để code cũ ít phải sửa.
+- `src/lib/useApi.ts`: hook tải dữ liệu công khai (thay cho fetch phía server của Next). `src/lib/auth.ts`: API cần đăng nhập.
+- `src/components/Seo.tsx`: đặt title, description, canonical, robots, Open Graph cho từng trang (thay `metadata`/`generateMetadata`).
+- Sitemap và robots do backend sinh: `GET /api/v1/seo/sitemap.xml`, `GET /api/v1/seo/robots.txt` (URL tuyệt đối theo biến `SITE_URL`
+  của backend); Vite/nginx chuyển tiếp `/sitemap.xml`, `/robots.txt` về đó.
+- React Router 7 (không dùng bản 8) vì bản 8 cần Node >= 22.22, máy dev đang dùng Node 20.
+
+**Đánh đổi so với Next.js SSR:** HTML gửi về chỉ là khung rỗng, nội dung và thẻ SEO do JavaScript dựng.
+Googlebot chạy JavaScript nên vẫn đọc được (chậm hơn, có thể trễ vài ngày khi lập chỉ mục); bot không chạy JavaScript
+(Facebook, Zalo, Messenger khi xem trước link, nhiều công cụ tìm kiếm khác) chỉ thấy tiêu đề/mô tả mặc định trong `index.html`.
+Trang đầu tiên cũng hiện chậm hơn một nhịp (tải JS rồi mới gọi API). Nếu cần chia sẻ link sản phẩm đẹp trên mạng xã hội,
+cách nhẹ nhất là cho nginx chuyển request của bot (theo User-Agent) tới một endpoint backend trả HTML có sẵn thẻ Open Graph,
+hoặc prerender sẵn các trang sản phẩm lúc build.
 
 ## Test
 
@@ -55,7 +99,7 @@ phân quyền, xoay vòng refresh token, đặt đơn idempotent, **100 request 
 | Giỏ hàng | Lưu Postgres, khóa bằng UUID; giá luôn đọc lại từ catalog |
 | Đặt đơn COD | `Idempotency-Key` bắt buộc; giữ kho bằng `UPDATE ... WHERE stock_qty - reserved_qty >= :q`; xuất kho thật khi chuyển SHIPPING; hủy trả kho; COD tự thành PAID khi DELIVERED; khách tra cứu đơn cần mã + SĐT |
 | Lỗi | ProblemDetail (RFC 9457), ví dụ hết hàng trả 409 kèm `sku` |
-| Frontend | Trang chủ lọc/tìm (SSR), trang sản phẩm `/nuoc-hoa/{brand}/{slug}` với metadata, canonical, Open Graph, JSON-LD Product + BreadcrumbList (không có aggregateRating giả), giỏ hàng, thanh toán COD, tra cứu đơn, `sitemap.xml`, `robots.txt`; trang lọc đặt `noindex` + canonical |
+| Frontend | Trang chủ lọc/tìm (React SPA), trang sản phẩm `/nuoc-hoa/{brand}/{slug}` với metadata, canonical, Open Graph, JSON-LD Product + BreadcrumbList (không có aggregateRating giả), giỏ hàng, thanh toán COD, tra cứu đơn, `sitemap.xml`, `robots.txt`; trang lọc đặt `noindex` + canonical |
 | Hạ tầng | docker-compose (postgres, api, web), `docker-compose.infra.yml` (redis, minio, prometheus, grafana — xem mục Hạ tầng Docker), Dockerfile 2 tầng, GitHub Actions CI (`docs/github-ci.yml`: chép vào `.github/workflows/ci.yml` khi đưa lên GitHub) |
 
 ## Bản nâng cấp "trải nghiệm kiểu sàn TMĐT" (1 người bán)
@@ -65,6 +109,8 @@ Giao diện tự thiết kế (bảng màu rượu vang/hồng/vàng), không d�
 | Tính năng | Backend | Frontend |
 |---|---|---|
 | Flash sale có đếm ngược, giới hạn suất | `V2`: `flash_sales`, `flash_sale_items`, view `active_flash_items`; trừ suất nguyên tử, hủy đơn trả suất | Khối flash sale trang chủ, thanh "đã bán", dải flash trên trang sản phẩm |
+| Mua kèm deal sốc, combo mua nhiều giảm % | `V10`: `deals`, `deal_items`; `promotion/DealPricer` tính giá, không cộng dồn với flash sale (lấy giá thấp hơn) | Khối deal trên trang sản phẩm, nhãn deal ở giỏ/thanh toán, tạo ở Quản trị > Khuyến mãi |
+| Chọn từng món trong giỏ để thanh toán | `selectedSkus` ở `/orders/quote` và `/orders`; đặt xong chỉ xóa các món đã đặt | Ô chọn từng món, "Chọn tất cả"; "Mua ngay" chỉ chọn món vừa mua |
 | Mã giảm giá (% hoặc số tiền, đơn tối thiểu, giảm tối đa, giới hạn lượt, 1 lần/SĐT) | `coupons`, `coupon_usages`; khóa `pg_advisory_xact_lock`; hủy đơn trả lượt | Dải voucher trang chủ, chọn/nhập mã ở thanh toán, `POST /orders/quote` tính trước |
 | Đánh giá sao + bình luận | Chỉ khách có đơn DELIVERED; 1 đánh giá/sản phẩm/khách; admin ẩn/hiện | Tóm tắt điểm, lọc theo sao, form đánh giá |
 | Đã bán / điểm trung bình trên thẻ sản phẩm | view `product_stats` (không tính đơn hủy) | Thẻ sản phẩm, trang chi tiết |
@@ -78,18 +124,18 @@ Giao diện tự thiết kế (bảng màu rượu vang/hồng/vàng), không d�
 
 Đăng nhập ở **`/admin/dang-nhap`** (trang đăng nhập riêng của khu quản trị) bằng tài khoản ADMIN/STAFF (dev: `admin@shop.local` / `admin-password-123`), sẽ tự chuyển vào `/admin`. Tài khoản khách hàng đăng nhập ở đây bị từ chối.
 
-Giao diện quản trị **tách riêng** khỏi cửa hàng (Next.js route groups, URL không đổi):
-- `frontend/src/app/layout.tsx`: layout gốc, chỉ có `<html>/<body>` và CSS chung.
-- `frontend/src/app/(shop)/layout.tsx`: các trang cửa hàng (trang chủ, `/nuoc-hoa`, `/tim-kiem`, `/gio-hang`, `/thanh-toan`, `/tai-khoan`, `/dang-nhap`, `/dang-ky`, `/don-hang`) dùng header tìm kiếm/giỏ hàng + footer (`components/ShopChrome.tsx`).
-- `frontend/src/app/admin/layout.tsx`: gốc khu quản trị (nạp `admin.css`). `admin/dang-nhap/page.tsx`: trang đăng nhập quản trị riêng, không dùng giao diện cửa hàng.
-- `frontend/src/app/admin/(panel)/layout.tsx`: khung quản trị riêng (`components/AdminShell.tsx`): sidebar trái, thanh trên có tên người dùng, nút "Xem cửa hàng" và "Đăng xuất"; không có header/footer cửa hàng. Trên màn hình hẹp, sidebar thu vào nút ☰.
+Giao diện quản trị **tách riêng** khỏi cửa hàng (hai nhánh route trong `frontend/src/App.tsx`):
+- `frontend/index.html`, `frontend/src/main.tsx`: khung HTML gốc và CSS chung (`src/styles/globals.css`).
+- `ShopLayout` trong `frontend/src/App.tsx`: các trang cửa hàng (trang chủ, `/nuoc-hoa`, `/tim-kiem`, `/gio-hang`, `/thanh-toan`, `/tai-khoan`, `/dang-nhap`, `/dang-ky`, `/don-hang`) dùng header tìm kiếm/giỏ hàng + footer (`components/ShopChrome.tsx`).
+- `frontend/src/pages/admin/AdminApp.tsx`: gốc khu quản trị (nạp `admin.css`, tải riêng). `pages/admin/AdminLoginPage.tsx`: trang đăng nhập quản trị riêng, không dùng giao diện cửa hàng.
+- Các trang còn lại của `/admin` bọc trong khung quản trị riêng (`components/AdminShell.tsx`): sidebar trái, thanh trên có tên người dùng, nút "Xem cửa hàng" và "Đăng xuất"; không có header/footer cửa hàng. Trên màn hình hẹp, sidebar thu vào nút ☰.
 - Chưa đăng nhập mà vào `/admin/...` → tự chuyển tới `/admin/dang-nhap?next=...`; đăng xuất cũng quay về trang này. Tài khoản khách hàng → báo "Không có quyền truy cập" kèm nút đăng nhập tài khoản khác.
 - Khi đăng nhập bằng tài khoản ADMIN/STAFF, header cửa hàng có link "Trang quản trị".
 - Ảnh chụp: `docs/layout-shop.png`, `docs/layout-admin.png`, `docs/admin-login.png`; trước/sau khi làm lại giao diện: `docs/admin-before-*.png`, `docs/admin-after-*.png`.
 
 Giao diện quản trị (CSS/thành phần dùng chung):
 
-- `frontend/src/app/admin/admin.css`: CSS chỉ dành cho admin, mọi quy tắc nằm dưới `.admin-shell`, chỉ dùng biến màu/khoảng cách trong `globals.css`, nên không ảnh hưởng cửa hàng. Gồm: sidebar 240px có icon, topbar 56px, thẻ (card), thanh công cụ, bảng (header dính, xen màu dòng, cột số căn phải, cột thao tác, ảnh 48px), badge trạng thái, nút (primary/outline/danger), form 2 cột, phân trang, trạng thái rỗng/đang tải, thông báo. Dưới 900px sidebar trượt ra từ nút ☰.
+- `frontend/src/styles/admin.css`: CSS chỉ dành cho admin, mọi quy tắc nằm dưới `.admin-shell`, chỉ dùng biến màu/khoảng cách trong `globals.css`, nên không ảnh hưởng cửa hàng. Gồm: sidebar 240px có icon, topbar 56px, thẻ (card), thanh công cụ, bảng (header dính, xen màu dòng, cột số căn phải, cột thao tác, ảnh 48px), badge trạng thái, nút (primary/outline/danger), form 2 cột, phân trang, trạng thái rỗng/đang tải, thông báo. Dưới 900px sidebar trượt ra từ nút ☰.
 - `frontend/src/components/admin/ui.tsx`: `PageHeader`, `Card`, `Alerts`, `EmptyState`, `Loading`, `StatusBadge`, `Pager`. Trang admin mới nên dùng các thành phần này thay vì tự viết CSS.
 
 | Trang | Chức năng |
@@ -104,13 +150,13 @@ Quy tắc xóa (API trả 409 kèm lý do):
 - Thương hiệu: không xóa được khi còn sản phẩm. Danh mục: không xóa được khi còn sản phẩm hoặc danh mục con.
 - Xóa sản phẩm/thương hiệu/danh mục chỉ dành cho ADMIN; STAFF được thêm/sửa.
 
-Upload ảnh: `POST /api/v1/admin/uploads/images` (multipart, field `file`). Chỉ nhận JPG/PNG/WebP/GIF ≤ 5 MB (kiểm tra theo chữ ký file, không nhận SVG). File lưu ở `backend/uploads/products/` (đổi bằng biến `UPLOAD_DIR`), phục vụ công khai tại `/uploads/...`; Next.js chuyển tiếp `/uploads/*` sang backend. Thư mục này nằm trong `.gitignore`, khi triển khai cần gắn volume để không mất ảnh.
+Upload ảnh: `POST /api/v1/admin/uploads/images` (multipart, field `file`). Chỉ nhận JPG/PNG/WebP/GIF ≤ 5 MB (kiểm tra theo chữ ký file, không nhận SVG). File lưu ở `backend/uploads/products/` (đổi bằng biến `UPLOAD_DIR`), phục vụ công khai tại `/uploads/...`; frontend (Vite dev / nginx) chuyển tiếp `/uploads/*` sang backend. Thư mục này nằm trong `.gitignore`, khi triển khai cần gắn volume để không mất ảnh.
 
 ## Hệ màu (design tokens)
 
 Phong cách tối giản, nhiều khoảng trắng: nền ngà, chữ nâu espresso, nhấn màu đào. Bảng màu theo ảnh tham khảo của chủ shop.
 
-- Toàn bộ màu nằm ở đầu `frontend/src/app/globals.css`, gồm hai lớp:
+- Toàn bộ màu nằm ở đầu `frontend/src/styles/globals.css`, gồm hai lớp:
   - **Thang màu** sinh trong không gian **OKLCH**: `--espresso-50…900`, `--peach-50…900`, `--neutral-0…900` (50 là Trắng ngà #FAF8F5, 100 là Be sáng #F3EFEA) và các màu trạng thái.
   - **Vai trò**: `--bg`, `--surface`, `--ink`, `--brand`, `--brand-ink`, `--accent`… Component chỉ dùng biến vai trò. Muốn đổi bảng màu thì sửa thang màu, không sửa component.
 - **Tỷ lệ 60-30-10:**
@@ -172,7 +218,8 @@ Phong cách tối giản, nhiều khoảng trắng: nền ngà, chữ nâu espre
 | Spring Modulith Event Publication Registry | Outbox: sự kiện đơn hàng/kho lưu bảng `event_publication`, gửi lại sau khi khởi động lại | `@ApplicationModuleListener` ở `reporting`, `inventory`, `integration` |
 | ShedLock (JDBC) | Job chỉ chạy trên 1 instance: dọn giỏ, hủy đơn quá hạn thanh toán, làm mới cache dashboard | bảng `shedlock` |
 | RestClient / HTTP Interface | VNPay (ký HMAC-SHA512), MoMo, PayOS (HMAC-SHA256), webhook n8n | `payment/*Gateway`, `integration/N8nOrderWebhook`; `PAYMENT_PROVIDER=none` mặc định |
-| Resilience4j | Circuit breaker `payment`, `n8n` + retry `n8n` | `resilience4j.*` trong `application.yml` |
+| Apache Kafka (tùy chọn, mặc định tắt) | Sự kiện đơn hàng/kho: outbox → topic `perfume.shop-events` → consumer → n8n; lỗi kéo dài thì vào topic `-dlt` | `integration/Kafka*`, `KAFKA_ENABLED=true`, xem mục "Kafka" |
+| Resilience4j | Circuit breaker `payment`, `n8n`, `kafka` + retry `n8n` | `resilience4j.*` trong `application.yml` |
 | springdoc-openapi | Swagger UI `/swagger-ui.html`, `/v3/api-docs` | |
 | ProblemDetail (RFC 9457) | Mọi lỗi trả `application/problem+json` có `title/status/detail/instance` | `shared/GlobalExceptionHandler` |
 | MapStruct | Entity → DTO cho catalog, đơn hàng (lỗi build nếu quên map field) | `catalog/CatalogMapper`, `order/OrderMapper` |
@@ -180,8 +227,85 @@ Phong cách tối giản, nhiều khoảng trắng: nền ngà, chữ nâu espre
 | Apache POI, OpenPDF | Xuất báo cáo doanh thu Excel/PDF (font tiếng Việt) trên dashboard | `reporting/RevenueReportExporter` |
 | Actuator, Micrometer, Prometheus, Grafana | `/actuator/prometheus` (localhost, ADMIN hoặc Basic `prometheus`), dashboard Grafana dựng sẵn | `auth/MetricsAccess`, `infra/` |
 | OpenTelemetry (Micrometer Tracing) | traceId/spanId trong log; gửi span OTLP khi `OTEL_TRACES_ENABLED=true` | `management.tracing.*` |
+| Spring AI MCP server | Trợ lý AI hỏi số liệu shop, chỉ đọc, không kèm thông tin khách; mặc định tắt | `assistant/`, `MCP_ENABLED`, `MCP_API_KEY`, `docs/TRO-LY-AI-MCP.md` |
 | Giả lập sự cố + k6 | Tạo lỗi trên hệ thống thật để kiểm tra giám sát (chỉ dev) | mục "Giả lập sự cố", `chaos/`, `loadtest/` |
 | JUnit 5, Mockito, Testcontainers, Modulith test, RestAssured | Test tích hợp với Postgres 17/Redis/MinIO thật, kịch bản module, hợp đồng API | `backend/src/test` |
+
+## Kafka (tùy chọn)
+
+Tắt (mặc định): `đặt đơn → event_publication → n8n`. Bật: `đặt đơn → event_publication → Kafka → consumer → n8n`.
+Đặt đơn không chờ Kafka trong cả hai trường hợp.
+
+```powershell
+docker compose -f docker-compose.infra.yml --profile kafka up -d kafka
+```
+
+Đặt `KAFKA_ENABLED=true` trong `.env` rồi chạy lại backend (IntelliJ). Xem bản tin:
+
+```powershell
+docker run --rm --network container:perfume-infra-kafka-1 apache/kafka:4.4.0 /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic perfume.shop-events --from-beginning
+```
+
+Hoặc xem trên web bằng Kafka UI, http://localhost:8085 (cụm `perfume-shop` → Topics → `perfume.shop-events` → Messages):
+
+```powershell
+docker compose -f docker-compose.infra.yml --profile kafka up -d kafka kafka-ui
+docker compose -f docker-compose.infra.yml --profile kafka stop kafka-ui   # xem xong thì tắt, đỡ khoảng 300 MB RAM
+```
+
+Kafka UI chỉ cho xem (READONLY) và không có đăng nhập, nên chỉ mở trên 127.0.0.1.
+
+**Consumer thứ hai, thống kê bán hàng** (`reporting/SalesStatsConsumer`, group `perfume-sales-stats`) đọc cùng topic và
+dựng bảng `order_event_stats`. Xem tại `GET /api/v1/admin/reports/kafka-sales?days=7` (cần đăng nhập ADMIN/STAFF, có trong Swagger).
+
+- Group riêng nên có vị trí đọc riêng: n8n lỗi không làm thống kê chậm theo.
+- Mỗi đơn một dòng, sự kiện chỉ điền phần của nó, nên nhận trùng hoặc sai thứ tự không làm sai số.
+- Ngày tính theo giờ bản tin vào Kafka. Đơn COD không phát `order.paid` nên cột `paid` chỉ gồm thanh toán online/chuyển khoản.
+- Đây là bản dựng để học và đối chiếu, dashboard vẫn đọc bảng `orders`. Đơn đặt trước khi bật Kafka không có ở đây.
+- Dựng lại từ đầu: tắt backend, chạy lệnh dưới, bật lại backend (chỉ lấy được bản tin trong 7 ngày gần nhất).
+
+```powershell
+docker run --rm --network container:perfume-infra-kafka-1 apache/kafka:4.4.0 /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --group perfume-sales-stats --topic perfume.shop-events --reset-offsets --to-earliest --execute
+```
+
+**Giao hàng giả lập** (`delivery-service/`, ứng dụng riêng, database H2 riêng). Chỉ nhận **đơn thử**: đơn có `#giaothu` trong
+"Lời nhắn cho shop" (đổi bằng `SIMULATION_ORDER_TAG`). Đơn thật vẫn giao bằng tay như cũ.
+
+```
+đơn thử được xác nhận → perfume.delivery-requests → delivery-service tạo vận đơn
+đơn đổi trạng thái    ← perfume.delivery-updates  ← "đang giao" sau 30 giây, "đã giao" sau 1 phút nữa
+```
+
+```powershell
+mvn -f delivery-service/pom.xml spring-boot:run
+```
+
+- "Đã giao" tới trước "đang giao": shop đi bù bước đang giao (bước này trừ kho) rồi mới đã giao; tin tới muộn và tin trùng bị bỏ qua.
+- Đơn bị hủy: shop báo hủy vận đơn. Đơn vị giao hàng lỡ báo tiếp thì shop bỏ qua.
+- Đơn thử vẫn trừ kho thật, và đơn COD giao xong vẫn tính vào doanh thu.
+
+**Mời đánh giá sau khi giao**: `order.delivered` → lịch trong bảng `review_invites` → tới hạn phát `review.invite` → n8n gửi email cho khách.
+Mặc định chỉ mời đơn thử (2 phút sau khi giao). `REVIEW_INVITE_ALL_ORDERS=true` để mời khách thật sau 3 ngày (`REVIEW_INVITE_DELAY`).
+Đơn không có email hoặc khách đã đánh giá thì bỏ qua. Cần nạp workflow n8n một lần, xem `n8n/HUONG-DAN.md`.
+
+**Cảnh báo đơn bất thường** (`risk-service/`, ứng dụng riêng, database H2 riêng): đọc `perfume.shop-events` bằng group `risk-service`.
+Từ 3 đơn COD cùng số điện thoại trong 10 phút (`RISK_THRESHOLD`, `RISK_WINDOW`) thì gửi cảnh báo vào `perfume.order-alerts`;
+shop đọc bằng group `perfume-order-alerts` và hiện ở đầu trang quản trị Đơn hàng.
+
+```powershell
+mvn -f risk-service/pom.xml spring-boot:run
+```
+
+- Chỉ cảnh báo, không tự hủy hay chặn đơn. Áp dụng cho mọi đơn COD, kể cả đơn thật, vì không đổi gì trên đơn.
+- Tính theo giờ đặt đơn, nên tin tới muộn, tới dồn hoặc sai thứ tự không gây báo nhầm hay bỏ sót.
+- Không lưu số điện thoại, chỉ lưu mã băm và tự xóa sau 1 ngày. Mã băm của số điện thoại vẫn dò ngược được, nên đừng coi là ẩn danh hoàn toàn.
+- Đổi số điện thoại là lách được. Khách thật đặt nhiều đơn liền cũng bị báo, nên hãy gọi xác nhận trước khi hủy.
+
+- Kafka ngừng: sự kiện ở lại `event_publication` (status `FAILED`), được gửi lại sau khoảng 1–2 phút khi Kafka chạy lại.
+- n8n ngừng: consumer thử lại giãn dần tối đa khoảng 10 phút, sau đó bản tin vào `perfume.shop-events-dlt`. Chưa có nút gửi lại từ topic này.
+- Giao "ít nhất một lần": hiếm khi thông báo bị trùng; khi phải gửi lại thì thứ tự sự kiện của một đơn có thể đảo.
+- Bản tin có tên và SĐT khách, broker không mật khẩu: chỉ mở trên 127.0.0.1, giữ 7 ngày.
+- Chưa nối được từ minikube. Container cùng mạng `perfume-infra_default` dùng `kafka:29092` (`docker-compose.app.yml` chưa thử). `scripts\k8s.cmd up` chép `.env` vào cụm, nên đặt lại `KAFKA_ENABLED=false` trước khi chạy lệnh đó, nếu không pod sẽ không gửi được thông báo.
 
 ## Hạ tầng Docker (Redis, MinIO, Prometheus, Grafana)
 
@@ -209,7 +333,7 @@ Backend profile `dev` tự đọc `../.env` (biến môi trường của Intelli
   Health Redis không tính vào `/actuator/health` (`REDIS_HEALTH_ENABLED=true` để bật).
 - MinIO tắt: ảnh upload được lưu tạm vào `uploads/` (URL `/uploads/...`).
 - Ảnh cũ trên ổ đĩa (`/uploads/...`) vẫn đọc được bình thường; ảnh mới trên MinIO có URL `/media/...`,
-  Next.js chuyển tiếp sang `MEDIA_URL` (mặc định `http://localhost:9000/perfume-images`).
+  frontend (Vite dev / nginx) chuyển tiếp sang `MEDIA_URL` (mặc định `http://localhost:9000/perfume-images`).
 - Không đặt các biến trên thì backend chạy y như trước (Caffeine, bộ nhớ, ổ đĩa), không cần Docker.
 
 Lưu ý:
@@ -275,7 +399,7 @@ bình thường, chỉ các ô log/trace trống.
 
 Cách này để chạy một bản thứ hai mà không đụng bản ở 8080/3000:
 1. Trong IntelliJ, chạy cấu hình **"PerfumeApi (dev, 8081)"**. Cấu hình này giống "PerfumeApi (dev)" nhưng đặt `SERVER_PORT=8081` và `CORS_ORIGINS=http://localhost:3001`.
-2. Chạy cấu hình **"PerfumeWeb (3001)"**, hoặc chạy trực tiếp `scripts\web-3001.cmd`. Script đặt `API_URL=http://localhost:8081` rồi chạy `next dev -p 3001`.
+2. Chạy cấu hình **"PerfumeWeb (3001)"**, hoặc chạy trực tiếp `scripts\web-3001.cmd`. Script đặt `API_URL=http://localhost:8081` rồi chạy `vite --port 3001`.
 3. Mở http://localhost:3001. Swagger ở http://localhost:8081/swagger-ui.html.
 
 Hai bản dùng chung database `perfume`.

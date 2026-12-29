@@ -58,7 +58,7 @@ Thử ngay: mở workflow tóm tắt doanh thu, bấm **Execute workflow** (back
   đơn đã thanh toán, đơn bị hủy, hoặc tồn kho xuống dưới ngưỡng.
 - **Đúng secret?** (IF): so header `X-Webhook-Secret` với `N8N_WEBHOOK_SECRET`. Sai thì đi nhánh dưới.
 - **Trả 401 / Trả 200** (Respond to Webhook): trả lời backend ngay để backend không phải chờ gửi tin.
-- **Theo loại sự kiện** (Switch): rẽ 4 nhánh theo `event`.
+- **Theo loại sự kiện** (Switch): rẽ nhánh theo `event`.
 - **Tin đơn mới / đã thanh toán / đã hủy / sắp hết hàng** (Edit Fields): soạn `subject` và `message`.
   Biểu thức trong `{{ }}` là JavaScript, ví dụ `Number(total).toLocaleString('vi-VN')` để ra `1.250.000`.
 - **Gửi thông báo** (Execute Workflow): gọi workflow con ở trên.
@@ -69,6 +69,14 @@ Thử ngay: mở workflow tóm tắt doanh thu, bấm **Execute workflow** (back
   kèm header `X-Webhook-Secret`. Thử lại 3 lần nếu lỗi. Trả về doanh thu hôm nay, top 5 sản phẩm, hàng sắp hết.
 - **Soạn tóm tắt** (Edit Fields): biến JSON báo cáo thành tin nhắn.
 - **Gửi thông báo**: gọi workflow con.
+
+### Shop - gửi thư mời đánh giá
+Gửi email cho KHÁCH khi nhận sự kiện `review.invite` (cần `KAFKA_ENABLED=true`). Thêm vào n8n đang chạy, không ảnh hưởng credential của các workflow khác:
+
+1. Nạp workflow con: `docker compose -f docker-compose.infra.yml exec n8n n8n import:workflow --input=/workflows/shop-review-invite.json`
+2. Mở http://localhost:5678, vào "Shop - gửi thư mời đánh giá", node **Gmail tới khách (SMTP)**: chọn credential SMTP có sẵn, rồi bấm Publish.
+3. Nạp lại workflow nhận sự kiện (có thêm nhánh "Mời đánh giá"). Trong khoảng 15 giây n8n không nhận sự kiện, đơn đặt đúng lúc đó sẽ mất thông báo:
+   `docker compose -f docker-compose.infra.yml exec n8n sh -c "n8n import:workflow --input=/workflows/perfume-orders.json && n8n publish:workflow --id=perfumeOrders001"`
 
 ## Ghi chú
 - Nạp lại bằng `scripts\n8n-import.ps1` sẽ ghi đè workflow cùng id, kể cả credential đã chọn trong node

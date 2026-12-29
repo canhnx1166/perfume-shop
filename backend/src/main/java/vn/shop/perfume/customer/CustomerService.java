@@ -45,4 +45,9 @@ public class CustomerService {
     public Optional<UserView> findActiveById(Long id) {
         return users.findById(id).filter(User::isEnabled).map(UserView::of);
     }
+
+    @Transactional(readOnly = true)
+    public Optional<UserView> findActiveByEmail(String email) {
+        return users.findByEmailIgnoreCase(email).filter(User::isEnabled).map(UserView::of);
+    }
 }

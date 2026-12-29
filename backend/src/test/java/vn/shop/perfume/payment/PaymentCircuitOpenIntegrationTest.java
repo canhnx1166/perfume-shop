@@ -23,7 +23,7 @@ import vn.shop.perfume.AbstractIntegrationTest;
  * Adapter PayOS thật trỏ tới cổng không kết nối được (khóa GIẢ): cổng lỗi -> 502; circuit breaker "payment" mở
  * -> 503 + Retry-After (không gọi cổng nữa), để client phân biệt "cổng vừa lỗi" với "đang tạm ngưng gọi".
  */
-@TestPropertySource(properties = {"app.payment.provider=payos", "app.payment.payos.endpoint=http://127.0.0.1:9",
+@TestPropertySource(properties = {"app.payment.payos.endpoint=http://127.0.0.1:9",
         "app.payment.payos.client-id=test-client", "app.payment.payos.api-key=test-key",
         "app.payment.payos.checksum-key=test-checksum", "app.payment.connect-timeout=500ms",
         "app.rate-limit.enabled=false"})
@@ -51,7 +51,7 @@ class PaymentCircuitOpenIntegrationTest extends AbstractIntegrationTest {
                 VALUES (:p, :s, 5, 'DECANT', 150000, 80000, 5)
                 """).param("p", productId).param("s", sku).update();
         String body = json.writeValueAsString(Map.of("items", List.of(Map.of("sku", sku, "qty", 1)),
-                "customerName", "CB Test", "customerPhone", "0912345670", "paymentMethod", "COD",
+                "customerName", "CB Test", "customerPhone", "0912345670", "paymentMethod", "BANK_TRANSFER",
                 "shippingAddress", Map.of("line1", "1 Test", "province", "Hà Nội")));
         HttpResponse<String> r = post("/api/v1/orders", body);
         assertThat(r.statusCode()).isEqualTo(201);

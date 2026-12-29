@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS shipments (
+    order_code  VARCHAR(20) PRIMARY KEY,
+    tracking_no VARCHAR(30) NOT NULL,
+    cod_amount  BIGINT NOT NULL,
+    status      VARCHAR(20) NOT NULL,   -- CREATED, SHIPPING, DELIVERED, CANCELLED
+    next_at     TIMESTAMP WITH TIME ZONE
+);

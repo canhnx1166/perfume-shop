@@ -1,4 +1,3 @@
-"use client";
 import { useEffect, useState } from "react";
 
 /** Đếm ngược tới `to`. Render rỗng ở server để tránh lệch giờ giữa server/client (hydration mismatch). */

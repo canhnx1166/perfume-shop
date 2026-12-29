@@ -200,7 +200,8 @@ public class CatalogAdminService {
         Product p = load(productId);
         ProductVariant created = p.addVariant(v.sku().trim().toUpperCase(), v.volumeMl(), v.type(), v.price(),
                 v.compareAtPrice(), v.costPrice() == null ? 0 : v.costPrice(), v.lowStockThreshold() == null ? 3 : v.lowStockThreshold());
-        products.saveAndFlush(p);
+        // persist chính biến thể mới: products.saveAndFlush(p) = merge, tạo bản sao nên `created` không có id (API trả thiếu id)
+        variants.saveAndFlush(created);
         audit.log("CREATE", "variant", created.getId(), null);
         return mapper.toAdminView(created);
     }

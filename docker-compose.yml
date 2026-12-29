@@ -27,13 +27,11 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      SITE_URL: ${SITE_URL:-http://localhost:3000}   # URL tuyệt đối trong sitemap.xml/robots.txt
     ports: ["8080:8080"]
 
   web:
-    build:
-      context: ./frontend
-      args:
-        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3000}
+    build: ./frontend          # React (Vite) + nginx
     depends_on: [api]
     environment:
       API_URL: http://api:8080
